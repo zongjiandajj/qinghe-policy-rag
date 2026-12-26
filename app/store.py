@@ -150,3 +150,36 @@ class Cache:
 
 
 cache = Cache()
+
+
+def recent_traces(u, limit=25):
+    """Filter before limiting. Admin actions and other operators share this table."""
+    data = audit.c.data
+    filters = data["trace"]["filters"]
+    scopes = []
+    for scope in u["scopes"]:
+        shop, cat = scope.split("/")
+        scopes.append(
+            sa.and_(
+                filters["shop"].as_string() == shop,
+                filters["cat"].as_string() == cat,
+            )
+        )
+    if not scopes:
+        return []
+    query = (
+        sa.select(data)
+        .where(data["user"].as_string() == u["id"], sa.or_(*scopes))
+        .order_by(
+            sa.cast(data["ts"].as_string(), sa.Numeric(24, 6)).desc(),
+            audit.c.id.desc(),
+        )
+        .limit(limit)
+    )
+    with engine.connect() as c:
+        rows = c.scalars(query)
+        return [
+            row["trace"]
+            for row in rows
+            if row["user"] == u["id"] and allowed(u, row["trace"]["filters"])
+        ]

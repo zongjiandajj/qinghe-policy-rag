@@ -175,14 +175,12 @@ def compare(a: engine.Ask, u=Depends(admin)):
 
 @app.get("/api/log")
 def history(u=Depends(admin)):
-    out = []
-    for row in sorted(db.rows(db.audit), key=lambda x: -x["ts"]):
-        t = row.get("trace")
-        if t and row["user"] == u["id"] and db.allowed(u, t["filters"]):
-            out.append(t)
-        if len(out) == 25:
-            break
-    return out
+    return db.recent_traces(u)
+
+
+@app.post("/api/replay/{key}")
+def replay(key: str, u=Depends(admin)):
+    return engine.replay(u, key)
 
 
 @app.post("/api/{op}/{key}")

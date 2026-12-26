@@ -510,3 +510,9 @@ hr {
   .impact-row { grid-template-columns: 1fr auto; gap: 3px 8px; }
   .impact-row span { grid-column: 1 / -1; grid-row: 2; }
 }
+.route-select { margin-bottom: 10px; }
+.replay-summary { overflow-wrap: anywhere; }
+.replay-summary .row { margin: 12px 0; }
+.replay-card { min-width: 0; }
+.replay-card h3 { margin: 0 0 10px; }
+#records { min-width: 0; }

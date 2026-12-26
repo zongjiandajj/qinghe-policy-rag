@@ -199,45 +199,92 @@ function traceCard(t) {
    })
    .join("")}</article>`;
 }
+function routeSummary(logs) {
+  const counts = new Map();
+  for (const t of logs) counts.set(t.route, (counts.get(t.route) || 0) + 1);
+  return `<div class="row route-select">
+    <button data-route="" class="on">全部 · ${logs.length}</button>
+    ${Array.from(counts, ([k, n]) =>
+      `<button data-route="${esc(k)}">${esc(k)} · ${n}</button>`).join("")}
+    <small>当前身份最近 25 条可见问答，含重跑记录</small>
+  </div>`;
+}
+function replaySummary({ before, after, changes }) {
+  const answer = { same: "答复相同", changed: "答复已变化", unknown: "原记录缺少答复摘要" };
+  const ids = (values) => values.map(esc).join("、") || "无";
+  return `<article class="pad replay-summary">
+    <h3>原记录与本次重跑</h3>
+    <div class="row"><em>${esc(before.route)} → ${esc(after.route)}</em>
+    <b>${answer[changes.answer]}</b>
+    <span>新增引用　${ids(changes.added)}</span>
+    <span>移除引用　${ids(changes.removed)}</span></div>
+    <p class="muted">用当前权限与政策重新处理原问题，跳过答案缓存。摘要只比较答复正文，路由与引用单独核对。</p>
+  </article>`;
+}
+let labVisit = 0;
 async function labPage() {
-  const e = epoch,
-    logs = await api("log");
-  if (e !== epoch) return;
+  const visit = ++labVisit, e = epoch, logs = await api("log");
+  const valid = () => visit === labVisit && e === epoch;
+  if (!valid()) return;
+  let sequence = 0;
   $("lab").innerHTML =
     `<article class="pad"><div class="row"><input id="cq" style="flex:1;min-width:200px" value="${esc(last?.question || "这单拆封了还能退吗？")}"><select id="co" style="width:auto">${me.orders.map((o) => opt(o.id, o.id + " · " + o.item)).join("")}</select><button id="compare" class="primary">同题检索对照</button><button id="export">导出 JSON</button></div>
  <p class="muted">对照实验跳过 FAQ 和生成，使用相同的过滤条件、候选预算和重排器。耗时包含诊断查询，分段不可直接相加。</p>
- <div class="row"><select id="records" style="flex:1">${logs.map((t, i) => opt(i, t.route + " / " + (t.order || "无订单") + " / " + t.question + " " + t.reason)).join("")}</select><button id="replay">回放原记录</button><button id="again">按当前政策重跑</button></div></article><div id="results"></div>`;
-  const show = (items) => {
+ ${routeSummary(logs)}
+ <div class="row"><select id="records" aria-label="选择历史记录" style="flex:1"></select><button id="replay">回放原记录</button><button id="again">按当前政策重跑</button></div>
+ </article><div id="differences" aria-live="polite"></div><div id="results"></div>`;
+  const show = (items, diff = null) => {
     report = items;
+    $("export").disabled = !items.length;
+    $("differences").innerHTML = diff ? replaySummary(diff) : "";
     $("results").className = items.length === 2 ? "dual" : "";
     $("results").innerHTML =
-      items.map(traceCard).join("") ||
-      '<p class="muted">暂无记录，请先提问。</p>';
+      items.map((t, i) => {
+        const card = traceCard(t);
+        return diff ? `<div class="replay-card"><h3>${i ? "本次重跑" : "原始记录"}</h3>${card}</div>` : card;
+      }).join("") || '<p class="muted">暂无记录，请先提问。</p>';
   };
-  const current = () => logs[Number($("records").value)];
-  $("replay").onclick = () => {
-    if (current()) {
-      show([current()]);
-      $("cq").value = current().question;
-      $("co").value = current().order || "A101";
+  const current = () => logs.find(t => t.id === $("records").value);
+  function restore() {
+    sequence++;
+    const trace = current();
+    show(trace ? [trace] : []);
+    if (trace) {
+      $("cq").value = trace.question;
+      $("co").value = trace.order || me.orders[0]?.id || "";
+    }
+  }
+  function filter(route, preferred) {
+    const subset = logs.filter(t => !route || t.route === route);
+    $("records").innerHTML = subset.map(t =>
+      opt(t.id, t.route + " / " + (t.order || "无订单") + " / " + t.question + " " + t.reason)
+    ).join("");
+    if (subset.some(t => t.id === preferred)) $("records").value = preferred;
+    for (const b of document.querySelectorAll("[data-route]")) {
+      b.classList.toggle("on", b.dataset.route === route);
+      b.setAttribute("aria-pressed", String(b.dataset.route === route));
+    }
+    $("again").disabled = $("replay").disabled = !subset.length;
+    restore();
+  }
+  for (const b of document.querySelectorAll("[data-route]"))
+    b.onclick = () => filter(b.dataset.route);
+  $("records").onchange = $("replay").onclick = restore;
+  $("again").onclick = async () => {
+    const r = current(), request = ++sequence, button = $("again");
+    if (!r) return;
+    button.disabled = true;
+    try {
+      const diff = await api("replay/" + encodeURIComponent(r.id), {});
+      if (valid() && request === sequence) show([diff.before, diff.after], diff);
+    } catch (err) {
+      if (valid() && request === sequence) warn(err.message);
+    } finally {
+      button.disabled = false;
     }
   };
-  $("again").onclick = async () => {
-    const r = current();
-    if (!r) return;
-    const { shop, cat } = r.filters;
-    const a = await api("ask", {
-      q: r.question,
-      order: r.order,
-      shop,
-      cat,
-      fresh: true,
-      session: crypto.randomUUID(),
-    });
-    if(epoch === e) show([a.trace]);
-  };
   $("compare").onclick = async () => {
-    const b = $("compare");
+    const b = $("compare"), request = ++sequence;
     b.disabled = true;
     b.textContent = "检索中…";
     try {
@@ -245,7 +292,9 @@ async function labPage() {
         q: $("cq").value,
         order: $("co").value,
       });
-      if (epoch === e) show(rs);
+      if (valid() && request === sequence) show(rs);
+    } catch (err) {
+      if (valid() && request === sequence) warn(err.message);
     } finally {
       b.disabled = false;
       b.textContent = "同题检索对照";
@@ -260,6 +309,5 @@ async function labPage() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
-  if (last?.order) $("co").value = last.order;
-  show(last ? [last] : logs.slice(0, 1));
+  filter("", last?.id);
 }

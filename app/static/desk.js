@@ -102,6 +102,7 @@ function detail() {
     : "可选择订单，或在对话中输入订单号。";
 }
 function tab(i) {
+  if (i !== 2) labVisit++;
   ["desk", "manage", "lab"].forEach((x, j) => ($(x).hidden = i !== j));
   document
     .querySelectorAll("nav button")

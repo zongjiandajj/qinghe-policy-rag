@@ -68,3 +68,11 @@ python -m pytest -q -k 'cache or invalid_session or damaged_redis or invalid_log
 ### 独立复验分流与最终引用
 
 在仓库根目录执行 `python -m scripts.route_replay --out .local/routes.json`。脚本使用临时 SQLite、内存缓存、BM25 和离线提取，不连接主服务。输出路径必须尚不存在，避免覆盖历史结果。对照 `docs/results/routes-before.json` 和 `docs/results/routes-after.json` 检查每条样本的分流主题、路由、引用 ID 和实际回复。
+
+## 对照原记录和本次重跑
+
+在「检索与评测」按路由筛选最近 25 条本人可见的记录。「回放原记录」只看历史轨迹，「按当前政策重跑」通过 `POST /api/replay/{审计编号}` 使用独立会话和当前权限重新查证，跳过答案缓存并生成单独的审计记录。重跑沿用当前服务的检索与生成配置，启用外部复核时可能调用模型。
+
+页面对照路由、增减的引用 ID 和正文摘要，导出 JSON 时依次保留两份轨迹。旧记录没有正文摘要时标记为未知。历史审计不会用来恢复已撤回条款的原文。列表在 SQL 中先按身份和范围过滤，再按时间取最近 25 条，旧表无需迁移。JSON 过滤和排序仍可能扫描整表，未做大规模吞吐验证。
+
+运行 `PYTHON=.venv/bin/python ./scripts/history-test.sh` 单独测试 MySQL 8.0.43 和 Redis 7.2。脚本用随机 Compose 项目名、临时凭据和随机本机端口，结束时清理该测试项目。使用 28 次运费询问核对缓存与最近 25 条顺序，再撤回运费政策，检查重跑和后续普通提问都不再返回已撤回答案。该测试使用 BM25，不加载向量模型。

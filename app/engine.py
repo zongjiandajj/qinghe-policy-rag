@@ -281,7 +281,7 @@ def ask(u, a):
         if key and refs and route != "人工":
             db.cache.set(key, dict(ids=t["verified"], text=msg))
         lapse("总计", start)
-        t.update(route=route, reason=why)
+        t.update(route=route, reason=why, answer_digest=db.digest(msg))
         with db.engine.begin() as c:
             db.put(c, db.audit, t["id"], dict(user=u["id"], ts=time.time(), trace=t))
         print(
@@ -405,3 +405,49 @@ def ask(u, a):
     if result != dict(text=expected, refs=[p["id"] for p in relevant]):
         return human("结论或引用与原文不一致", relevant)
     return done("RAG", expected, relevant, key=key)
+
+
+class ReplayAsk(Ask):
+    # A resolved question can include a previous turn and the follow-up.
+    q: str = Field(min_length=1, max_length=450)
+
+
+def replay(u, key):
+    with db.engine.connect() as c:
+        record = db.get(c, db.audit, key)
+    before = (record or {}).get("trace")
+    db.require(
+        before and record["user"] == u["id"] and db.allowed(u, before["filters"]),
+        "原记录不可用",
+        404,
+    )
+    request = ReplayAsk(
+        q=before["question"],
+        order=before["order"],
+        shop=before["filters"]["shop"],
+        cat=before["filters"]["cat"],
+        fresh=True,
+        session=uuid.uuid4().hex,
+    )
+    result = ask(u, request)
+    current = db.identity(u["id"])
+    db.require(
+        current["ops"] and db.allowed(current, before["filters"]) and "trace" in result
+    )
+    after = result["trace"]
+    old_ids = set(before.get("verified", []))
+    new_ids = set(after.get("verified", []))
+    answer = "unknown"
+    if before.get("answer_digest"):
+        answer = (
+            "same" if before["answer_digest"] == after["answer_digest"] else "changed"
+        )
+    return dict(
+        before=before,
+        after=after,
+        changes=dict(
+            answer=answer,
+            added=sorted(new_ids - old_ids),
+            removed=sorted(old_ids - new_ids),
+        ),
+    )

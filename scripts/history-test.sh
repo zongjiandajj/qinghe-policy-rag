@@ -1,0 +1,78 @@
+#!/bin/sh
+# Real MySQL + Redis integration in a throwaway project. No app .env or model needed.
+set -eu
+cd "$(dirname "$0")/.."
+python_bin=${PYTHON:-python}
+tmp=$(mktemp -d)
+project=qh-history-$(openssl rand -hex 8)
+export QA_PASS=$(openssl rand -hex 20)
+export QA_ROOT=$(openssl rand -hex 20)
+cat > "$tmp/compose.yaml" <<'YAML'
+services:
+  mysql:
+    image: mysql:8.0.43
+    environment:
+      MYSQL_DATABASE: history
+      MYSQL_USER: qa
+      MYSQL_PASSWORD: ${QA_PASS}
+      MYSQL_ROOT_PASSWORD: ${QA_ROOT}
+    ports: ["127.0.0.1::3306"]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -uqa history -e 'SELECT 1'"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+  redis:
+    image: redis:7.2
+    ports: ["127.0.0.1::6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+YAML
+compose_history() {
+  docker compose --env-file /dev/null -f "$tmp/compose.yaml" -p "$project" "$@"
+}
+cleanup_history() {
+  compose_history down -v
+  rm -f "$tmp/compose.yaml"
+  rmdir "$tmp"
+}
+trap cleanup_history EXIT
+compose_history up -d --wait --wait-timeout 100
+sql_addr=$(compose_history port mysql 3306)
+redis_addr=$(compose_history port redis 6379)
+export QH_DB="mysql+pymysql://qa:$QA_PASS@$sql_addr/history?charset=utf8mb4"
+export QH_REDIS="redis://$redis_addr/0" QH_WORKER=0
+unset QH_API_KEY QH_ENDPOINT QH_MODE
+"$python_bin" - <<'PY'
+from fastapi.testclient import TestClient
+from app.main import app
+
+with TestClient(app) as c:
+    mode = c.get("/health").raise_for_status().json()
+    assert mode["sql"] == "mysql" and mode["cache"] == "Redis"
+    c.headers["authorization"] = c.post("/api/login/ops").json()["token"]
+
+    def ask():
+        return c.post("/api/ask", json={"order": "A101", "q": "退货运费谁承担"}).raise_for_status().json()
+
+    assert ask()["route"] == "FAQ"
+    cached = []
+    for _ in range(27):
+        answer = ask()
+        assert answer["route"] == "缓存"
+        cached.append(answer["id"])
+    logs = c.get("/api/log").raise_for_status().json()
+    assert [log["id"] for log in logs] == list(reversed(cached[-25:]))
+    key = "A-WEAR-02-v1"
+    impact = c.get("/api/impact/" + key).raise_for_status().json()
+    assert impact["gaps"] == 4
+    c.post("/api/withdraw/" + key, headers={"X-Policy-Snapshot": impact["stamp"]}).raise_for_status()
+    trial = c.post("/api/replay/" + cached[-1]).raise_for_status().json()
+    assert trial["after"]["route"] == "人工"
+    assert trial["changes"] == {"added": [], "removed": [key], "answer": "changed"}
+    assert ask()["route"] == "人工"
+    print("PASS MySQL / Redis: newest 25, replay, withdrawal, stale cache exclusion")
+PY

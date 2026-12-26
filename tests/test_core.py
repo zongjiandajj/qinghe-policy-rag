@@ -598,3 +598,75 @@ def test_full_routing_replay(client):
             assert archived[key] == actual[key]
         if not actual["matched"]:
             assert actual["route"] == "追问" and not actual["actual"]
+
+
+def test_replay_uses_current_policy_without_overwriting_history(client):
+    first = ask(client, "优惠券可以叠加吗")
+    cached = ask(client, "优惠券可以叠加吗")
+    assert cached["route"] == "缓存"
+    url = "/api/replay/" + cached["id"]
+    same = client.post(url).json()
+    assert same["after"]["route"] == "FAQ" and same["changes"]["answer"] == "same"
+    assert same["after"]["id"] != first["id"]
+    key = upload(client).json()["id"]
+    publish(client, key)
+    changed = client.post(url).json()
+    assert changed["changes"]["answer"] == "changed"
+    assert changed["changes"]["added"] == [key]
+    assert changed["changes"]["removed"] == ["A-WEAR-03-v1"]
+    assert changed["after"]["verified"] == [key]
+    assert client.post("/api/withdraw/" + key).is_success
+    withdrawn = client.post(url).json()
+    assert withdrawn["after"]["route"] == "人工" and not withdrawn["changes"]["added"]
+    assert "1 张" not in json.dumps(withdrawn, ensure_ascii=False)
+    assert withdrawn["before"] == cached["trace"]
+    assert client.get("/api/log").json()[-1] == first["trace"]
+
+
+def test_replay_is_scoped_to_original_operator_and_current_permissions(client):
+    original = ask(client, "退货运费谁承担", "B201")
+    path = "/api/replay/" + original["id"]
+    login(client, "two")
+    assert client.post(path).status_code == 403
+    login(client)
+    assert client.post("/api/replay/no-such-trace").status_code == 404
+    with db.engine.begin() as conn:
+        row = db.get(conn, db.audit, original["id"])
+        db.put(conn, db.audit, "foreign", dict(row, user="other-ops"))
+        u = db.get(conn, db.users, "ops")
+        db.update(conn, db.users, "ops", dict(u, scopes=["A/wear"]))
+    assert client.post(path).status_code == 404
+    assert not client.get("/api/log").json()
+    with db.engine.begin() as conn:
+        db.update(conn, db.users, "ops", u)
+    assert client.post("/api/replay/foreign").status_code == 404
+
+
+def test_long_followup_and_legacy_replay(client):
+    ask(client, "能退吗" + "。" * 297)
+    response = ask(client, "已拆封")
+    assert len(response["trace"]["question"]) > 300
+    with db.engine.begin() as conn:
+        row = db.get(conn, db.audit, response["id"])
+        row["trace"].pop("answer_digest", None)
+        db.update(conn, db.audit, response["id"], row)
+    replayed = client.post("/api/replay/" + response["id"]).json()
+    assert replayed["changes"]["answer"] == "unknown"
+    assert replayed["after"]["verified"] == response["trace"]["verified"]
+
+
+def test_history_limited_after_filters(client):
+    t = ask(client)["trace"]
+    with db.engine.begin() as conn:
+        for i in range(42):
+            trace = dict(t, id=str(i))
+            db.put(
+                conn,
+                db.audit,
+                str(i),
+                dict(user="ops" if i < 30 else "other", ts=4000000000 + i, trace=trace),
+            )
+        db.put(conn, db.audit, "review", dict(user="ops", ts=5000000000, op="review"))
+    assert [r["id"] for r in client.get("/api/log").json()] == [
+        str(i) for i in range(29, 4, -1)
+    ]

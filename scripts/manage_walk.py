@@ -1,5 +1,6 @@
 """Use only with a fresh, disposable QA database."""
 
+import json
 import os
 from pathlib import Path
 
@@ -66,7 +67,23 @@ with sync_playwright() as pw:
     with p.expect_download() as download:
         p.click("#export")
     assert download.value.suggested_filename.endswith(".json")
+    p.click('[data-route="缓存"]')
+    assert p.locator("#records option").count() == 1
     p.click("#again")
+    p.wait_for_selector(".replay-summary")
+    summary = p.inner_text("#differences")
+    assert "缓存 → 人工" in summary and "答复已变化" in summary
+    assert "A-WEAR-03-v2" in summary
+    assert p.locator(".replay-card").count() == 2
+    with p.expect_download() as download:
+        p.click("#export")
+    pair = json.loads(download.value.path().read_text())
+    assert [t["route"] for t in pair] == ["缓存", "人工"]
+    p.screenshot(path=out / "replay-change.png")
+    p.set_viewport_size({"width": 390, "height": 844})
+    assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    p.click("#replay")
+    assert not p.locator(".replay-summary").count()
     p.set_viewport_size({"width": 390, "height": 844})
     for tab in ["检索与评测", "知识管理"]:
         p.click("text=" + tab)
