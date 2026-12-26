@@ -125,7 +125,11 @@ class Cache:
     def read(self, key):
         if self.redis:
             value = self.redis.get("qh:" + key)
-            return json.loads(value) if value else None
+            try:
+                return json.loads(value) if value else None
+            except (ValueError, RecursionError):
+                # A bad entry cannot establish identity or supply an answer.
+                return None
         until, v = self.local.get(key, (0, None))
         return v if until > time.time() else None
 

@@ -155,6 +155,20 @@ def online():
     return bool(os.getenv("QH_API_KEY") or os.getenv("QH_ENDPOINT"))
 
 
+def session_context(value):
+    if not isinstance(value, dict) or not all(
+        isinstance(value.get(k), str) for k in ("q", "order", "shop", "cat")
+    ):
+        return {}
+    if not value["q"].strip() or len(value["q"]) > 450:
+        return {}
+    if value["order"]:
+        order = ORDERS.get(value["order"])
+        if not order or any(order[k] != value[k] for k in ("shop", "cat")):
+            return {}
+    return value
+
+
 def ask(u, a):
     start = time.perf_counter()
     t = {
@@ -170,7 +184,7 @@ def ask(u, a):
     db.require(q, "请输入问题", 422)
     db.require(db.allowed(u, dict(shop=a.shop, cat=a.cat)))
     sess = "session:" + db.digest([u, a.session])
-    prev = db.cache.read(sess) or {}
+    prev = session_context(db.cache.read(sess))
     typed = re.findall(r"(?<![A-Z0-9])[AB]\d{3,}(?!\d)", q.upper())
     for code in typed + [a.order]:
         if code:
@@ -342,11 +356,14 @@ def ask(u, a):
     key = "answer:" + db.digest(
         [u, o, q, stamp, os.getenv("QH_MODE"), online(), os.getenv("QH_MODEL")]
     )
-    if not a.fresh and (hit := db.cache.read(key)):
-        if hit["ids"] == [p["id"] for p in relevant] and hit.get("text") == action(
-            q, o, relevant
-        ):
-            return done("缓存", hit["text"], relevant)
+    hit = None if a.fresh else db.cache.read(key)
+    if (
+        isinstance(hit, dict)
+        and hit.get("ids") == [p["id"] for p in relevant]
+        and isinstance(hit.get("text"), str)
+        and hit["text"] == action(q, o, relevant)
+    ):
+        return done("缓存", hit["text"], relevant)
     mark = time.perf_counter()
     matched = search.faq(q, docs, t)
     lapse("FAQ", mark)

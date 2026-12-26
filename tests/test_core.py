@@ -362,7 +362,9 @@ def test_readiness(client):
     assert client.get("/ready").json()["ready"]
 
 
-@pytest.mark.parametrize("reply", ["没拆", "还没拆开", "没有开封", "包装完整，未拆封。"])
+@pytest.mark.parametrize(
+    "reply", ["没拆", "还没拆开", "没有开封", "包装完整，未拆封。"]
+)
 def test_unopened_followup(client, reply):
     assert ask(client, "能退吗", "B201")["route"] == "追问"
     result = ask(client, reply, "B201")
@@ -397,10 +399,65 @@ def test_order_switch_resets_size(client):
 def test_multiple_orders_clear_explicit_selection_and_check_each_scope(client):
     assert not ask(client, "A101 和 A103 的退款进度", "A101")["order"]
     login(client, "one")
-    assert client.post("/api/ask", json={"q": "A101 和 B201 的退款进度"}).status_code == 403
+    assert (
+        client.post("/api/ask", json={"q": "A101 和 B201 的退款进度"}).status_code
+        == 403
+    )
 
 
 def test_switch_after_correction_does_not_grant_return(client):
     assert "可申请" in ask(client, "还没拆开，能退吗？")["text"]
     assert ask(client, "B201", "")["route"] == "追问"
     assert "不支持" in ask(client, "拆开了", "B201")["text"]
+
+
+@pytest.mark.parametrize(
+    "bad", [True, ["junk"], {"ids": []}, {"ids": ["A-WEAR-02-v1"]}]
+)
+def test_malformed_answer_cache_is_a_miss(client, bad):
+    q = "退货运费谁承担"
+    assert ask(client, q)["route"] == "FAQ"
+    key = next(k for k in db.cache.local if k.startswith("answer:"))
+    db.cache.set(key, bad)
+    assert ask(client, q)["route"] == "FAQ"
+    assert ask(client, q)["route"] == "缓存"
+
+
+def test_invalid_session_never_supplies_an_order(client):
+    ask(client)
+    key = next(k for k in db.cache.local if k.startswith("session:"))
+    for value in (
+        True,
+        {"shop": "A"},
+        {"shop": "A", "cat": "wear", "q": [], "order": "A101"},
+    ):
+        db.cache.set(key, value)
+        assert not ask(client, "这单呢", "")["order"]
+
+
+def test_damaged_redis_json_is_a_miss():
+    class Damaged:
+        def get(self, key):
+            return b"invalid-json"
+
+    cache = db.Cache()
+    cache.redis = Damaged()
+    assert cache.read("answer:broken") is None
+    assert cache.read("login:broken") is None
+
+
+def test_cache_without_text_cannot_answer_a_handoff(client, monkeypatch):
+    original = db.cache.read
+
+    def read(key):
+        if key.startswith("answer:"):
+            return {"ids": ["A-WEAR-01-v2"]}
+        return original(key)
+
+    monkeypatch.setattr(db.cache, "read", read)
+    assert ask(client, "这件洗过了能退货吗")["route"] == "人工"
+
+
+def test_invalid_login_payload_requires_login(client):
+    db.cache.set("login:" + client.headers["authorization"], {"id": "ops"})
+    assert client.get("/api/manage").status_code == 401

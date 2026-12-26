@@ -33,7 +33,7 @@ app = FastAPI(title="青禾 · 政策问答", lifespan=lifespan)
 
 def user(authorization: str = Header("")):
     k = db.cache.read("login:" + authorization)
-    db.require(k, "请选择模拟身份", 401)
+    db.require(isinstance(k, str) and k, "请选择模拟身份", 401)
     return db.identity(k)
 
 
