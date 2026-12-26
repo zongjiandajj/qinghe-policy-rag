@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import search
 from . import store as db
+from .data import ORDERS, TODAY
 
 TOPICS = {
     "return": "退货",
@@ -177,33 +178,91 @@ def display(p, docs):
     return dict(p, chunks=search.chunks(p), diff=diff)
 
 
-def change(key, op, u):
+def plan(p, docs, op):
+    """Build replacement rows without mutating the SQL snapshot."""
+    updates = {}
+    if op == "publish":
+        for old in docs:
+            if old["code"] != p["code"] or old["status"] not in ("live", "withdrawn"):
+                continue
+            db.require(
+                old["start"] < p["start"] and old["version"] < p["version"],
+                "新版本必须向后生效，禁止乱序覆盖",
+                409,
+            )
+            if old["status"] == "live" and not old["end"]:
+                updates[old["id"]] = dict(old, end=p["start"])
+    status = {"publish": "live", "withdraw": "withdrawn", "review": "approved"}[op]
+    updates[p["id"]] = dict(p, status=status)
+    return updates
+
+
+def scope_docs(p, docs):
+    return [
+        d for d in docs if all(d[k] == p[k] for k in ("shop", "cat", "topic", "size"))
+    ]
+
+
+def impact(key, u):
+    docs = db.rows(db.policies)
+    p = next((d for d in docs if d["id"] == key), None)
+    db.require(db.allowed(u, p), "条款不可用", 404)
+    db.require(p["status"] != "withdrawn", "已撤回版本不能重新发布", 409)
+    op = "withdraw" if p["status"] == "live" else "publish"
+    relevant = scope_docs(p, docs)
+    updates = plan(p, relevant, op)
+    projected = [updates.get(d["id"], d) for d in relevant]
+    rows = []
+    for oid, sample in ORDERS.items():
+        if (sample["shop"], sample["cat"]) != (p["shop"], p["cat"]):
+            continue
+        if p["size"] and p["size"] != sample["size"]:
+            continue
+        order = dict(sample, applied=TODAY)
+        before = [d["id"] for d in relevant if db.applicable(d, order)]
+        after = [d["id"] for d in projected if db.applicable(d, order)]
+        status = "unchanged"
+        if before != after:
+            status = "gap" if not after else "conflict" if len(after) > 1 else "changed"
+        rows.append(
+            dict(
+                order=oid,
+                date=order[p["basis"]],
+                before=before,
+                after=after,
+                status=status,
+            )
+        )
+    return dict(
+        operation=op,
+        basis=p["basis"],
+        stamp=db.digest(relevant),
+        rows=rows,
+        changed=sum(r["status"] != "unchanged" for r in rows),
+        gaps=sum(r["status"] == "gap" for r in rows),
+        conflicts=sum(r["status"] == "conflict" for r in rows),
+    )
+
+
+def change(key, op, u, stamp=None):
     with db.engine.begin() as c:
-        db.get(c, db.users, u["id"], True)
+        current = db.get(c, db.users, u["id"], True)
         p = db.get(c, db.policies, key, True)
-        db.require(db.allowed(u, p))
-        src, dst = {
-            "review": ("draft", "approved"),
-            "publish": ("approved", "live"),
-            "withdraw": ("live", "withdrawn"),
-        }[op]
+        db.require(current and current["ops"] and db.allowed(current, p))
+        src = {"review": "draft", "publish": "approved", "withdraw": "live"}[op]
         db.require(p["status"] == src, "状态已改变，禁止重复发布或复活撤回版", 409)
-        if op == "publish":
-            for old in db.rows(db.policies, c):
-                if old["code"] != p["code"] or old["status"] not in [
-                    "live",
-                    "withdrawn",
-                ]:
-                    continue
-                db.require(
-                    old["start"] < p["start"] and old["version"] < p["version"],
-                    "新版本必须向后生效，禁止乱序覆盖",
-                    409,
-                )
-                if old["status"] == "live" and not old["end"]:
-                    old["end"] = p["start"]
-                    db.update(c, db.policies, old["id"], old)
-        p["status"] = dst
+        docs = db.rows(db.policies, c)
+        if stamp is not None:
+            db.require(
+                stamp == db.digest(scope_docs(p, docs)),
+                "政策版本已变化，请刷新后重新预览",
+                409,
+            )
+        updates = plan(p, docs, op)
+        p = updates.pop(key)
+        dst = p["status"]
+        for old_id, old in updates.items():
+            db.update(c, db.policies, old_id, old)
         db.update(c, db.policies, key, p)
         if op != "review":
             db.job(c, p)

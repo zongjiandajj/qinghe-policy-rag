@@ -1,6 +1,7 @@
 """Use only with a fresh, disposable QA database."""
 
 import os
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -20,7 +21,17 @@ with sync_playwright() as pw:
     p.fill("input[name=faq]", "优惠券可以叠加吗")
     p.click("text=解析并预览")
     p.wait_for_selector("button[data-op=review]")
-    p.screenshot(path="docs/screens/manage.png")
+    out = Path(os.getenv("QH_SCREEN", "docs/screens"))
+    out.mkdir(exist_ok=True, parents=True)
+    p.screenshot(path=out / "manage.png")
+    p.click("button[data-impact=A-WEAR-03-v2]")
+    p.wait_for_selector(".impact-row")
+    assert "变化 2 笔" in p.inner_text(".impact")
+    assert p.locator(".impact-row").count() == 4
+    p.screenshot(path=out / "publish-impact.png")
+    p.set_viewport_size({"width": 390, "height": 844})
+    assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    p.set_viewport_size({"width": 1376, "height": 940})
     for op in ["review", "publish"]:
         p.click("button[data-op=" + op + "]")
     p.wait_for_selector("button[data-id=A-WEAR-03-v2]")
@@ -38,6 +49,9 @@ with sync_playwright() as pw:
     for expected in ["2 张", "缓存"]:
         send("优惠券可以叠加吗", expected)
     p.click("text=知识管理")
+    p.click("button[data-impact=A-WEAR-03-v2]")
+    p.wait_for_selector(".impact-row .gap")
+    assert p.locator(".impact-row .gap").count() == 2
     p.click("button[data-id=A-WEAR-03-v2]")
     p.wait_for_selector("text=已撤回", state="attached")
     p.click("text=客服问答")

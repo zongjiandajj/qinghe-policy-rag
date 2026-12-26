@@ -1,3 +1,21 @@
+function impactSummary(data) {
+  return `模拟订单 ${data.rows.length} 笔，变化 ${data.changed} 笔，其中缺少条款 ${data.gaps} 笔、条款冲突 ${data.conflicts} 笔。`;
+}
+function impactPanel(data) {
+  const basis = { bought: "购买日", received: "签收日", applied: "申请日" };
+  const labels = { changed: "引用变化", unchanged: "不变", gap: "缺少条款", conflict: "条款冲突" };
+  const ids = (list) => list.map(esc).join("、") || "无适用条款";
+  return `<div class="impact">
+    <b>${data.operation === "publish" ? "发布" : "撤回"}影响 · 按${basis[data.basis]}</b>
+    <p>${impactSummary(data)}</p>
+    ${data.rows.map((r) => `<div class="impact-row">
+      <div><b>${esc(r.order)}</b>　${esc(r.date)}</div>
+      <span>${ids(r.before)}${r.status === "unchanged" ? "" : " → " + ids(r.after)}</span>
+      <strong class="${r.status}">${labels[r.status]}</strong>
+    </div>`).join("")}
+    <small>只比较当前模拟订单的适用条款。缺少条款或同主题冲突时，问答会转人工。预览不会修改数据。</small>
+  </div>`;
+}
 const opt = (v, title) =>
   '<option value="' + esc(v) + '">' + esc(title) + "</option>";
 const pretty = (x) => "<pre>" + esc(JSON.stringify(x, null, 2)) + "</pre>";
@@ -64,9 +82,10 @@ async function managePage(focus = "") {
             live: ["withdraw", "撤回"],
           }[p.status];
           return `<div class="entry"><div class="row"><em>${state[p.status]}</em><b>${esc(p.title)}</b> ${esc(p.id)}
+   ${act ? '<button data-impact="' + esc(p.id) + '" aria-expanded="false">影响预览</button>' : ""}
    ${act ? '<button class="' + (act[0] === "withdraw" ? "danger" : "") + '" data-op="' + act[0] + '" data-id="' + esc(p.id) + '">' + act[1] + "</button>" : ""}</div>
    <p class="muted">${me.shops[p.shop]} · ${me.cats[p.cat]} · ${p.start} 至 ${p.end ? p.end + " 前" : "长期"} · ${esc(p.source)}</p>
-   <p>${esc(p.body)}</p><details ${focus === p.id ? "open" : ""}><summary>父条款、${Object.keys(p.chunks).length} 个子片段与版本差异</summary>
+   <p>${esc(p.body)}</p><div class="preview" aria-live="polite"></div><details ${focus === p.id ? "open" : ""}><summary>父条款、${Object.keys(p.chunks).length} 个子片段与版本差异</summary>
    ${pretty({ 父条款: p.id, 问法: p.faq, 片段: p.chunks, 来源: p.parts || p.source, 差异: p.diff })}</details></div>`;
         })
         .join("") || "无匹配条款";
@@ -78,15 +97,45 @@ async function managePage(focus = "") {
     managePage();
   };
   $("manage").onclick = async (ev) => {
-    const { id, op, job } = ev.target.dataset;
-    if (e !== epoch) return;
-    if (job) {
-      await api("sync/" + encodeURIComponent(job), {});
-      managePage();
-    }
-    if (op && confirm("确认" + ev.target.textContent + " " + id + "？")) {
-      await api(op + "/" + encodeURIComponent(id), {});
-      managePage(id);
+    const button = ev.target.closest("button");
+    if (!button || e !== epoch) return;
+    const { id, op, job, impact } = button.dataset;
+    if (!op && !job && !impact) return;
+    button.disabled = true;
+    try {
+      if (job) {
+        await api("sync/" + encodeURIComponent(job), {});
+      } else {
+        const panel = button.closest(".entry").querySelector(".preview");
+        if (impact && panel.hasChildNodes()) {
+          panel.replaceChildren();
+          delete panel.dataset.stamp;
+          button.setAttribute("aria-expanded", "false");
+          return;
+        }
+        let data;
+        if (impact || op !== "review") {
+          data = await api("impact/" + encodeURIComponent(impact || id));
+          if (e !== epoch || !button.isConnected) return;
+          const stale = panel.dataset.stamp && panel.dataset.stamp !== data.stamp;
+          panel.innerHTML = impactPanel(data);
+          panel.dataset.stamp = data.stamp;
+          button.closest(".entry").querySelector("[data-impact]").setAttribute("aria-expanded", "true");
+          if (impact) return;
+          if (stale || data.operation !== op) {
+            warn("政策已变化，请核对最新预览再操作");
+            return;
+          }
+        }
+        const note = data ? impactSummary(data) + "\n" : "";
+        if (!confirm(note + "确认" + button.textContent + " " + id + "？")) return;
+        await api(op + "/" + encodeURIComponent(id), {}, data?.stamp);
+      }
+      if (e === epoch) await managePage(id);
+    } catch (err) {
+      if (e === epoch) warn(err.message);
+    } finally {
+      button.disabled = false;
     }
   };
   $("upload").elements.topic.value = "promo";

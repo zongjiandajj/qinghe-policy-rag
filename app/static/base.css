@@ -486,3 +486,27 @@ hr {
 @media (max-width: 420px) {
   .rank { gap: 6px; font-size: 12px; padding: 8px; }
 }
+.impact {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid #cce2d7;
+  border-radius: 10px;
+  background: #f5faf7;
+}
+.impact-row {
+  display: grid;
+  grid-template-columns: 145px 1fr 5em;
+  gap: 8px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.impact-row strong { font-size: 13px; color: var(--green); }
+.impact-row .gap, .impact-row .conflict { color: #a0440d; }
+.impact-row .unchanged { color: #607068; }
+@media (max-width: 960px) {
+  .impact-row { grid-template-columns: 1fr auto; gap: 3px 8px; }
+  .impact-row span { grid-column: 1 / -1; grid-row: 2; }
+}

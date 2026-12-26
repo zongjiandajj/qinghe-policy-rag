@@ -461,3 +461,70 @@ def test_cache_without_text_cannot_answer_a_handoff(client, monkeypatch):
 def test_invalid_login_payload_requires_login(client):
     db.cache.set("login:" + client.headers["authorization"], {"id": "ops"})
     assert client.get("/api/manage").status_code == 401
+
+
+def impact(c, key):
+    response = c.get("/api/impact/" + key)
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_impact_is_read_only_and_matches_real_release(client):
+    key = upload(client).json()["id"]
+    before = {t.name: db.rows(t) for t in (db.policies, db.audit, db.jobs)}
+    preview = impact(client, key)
+    assert before == {t.name: db.rows(t) for t in (db.policies, db.audit, db.jobs)}
+    assert preview["operation"] == "publish" and preview["changed"] == 2
+    rows = {r["order"]: r for r in preview["rows"]}
+    assert set(rows) == {"A090", "A101", "A103", "A104"}
+    assert rows["A090"]["before"] == rows["A090"]["after"] == ["A-WEAR-03-v1"]
+    assert rows["A101"]["after"] == [key] and rows["A101"]["date"] == "2026-12-15"
+    assert rows["A104"]["status"] == "unchanged"
+    publish(client, key)
+    for oid, row in rows.items():
+        result = ask(client, "优惠券可以叠加吗", oid)
+        assert [ref["id"] for ref in result["refs"]] == row["after"]
+    withdrawal = impact(client, key)
+    assert withdrawal["operation"] == "withdraw" and withdrawal["gaps"] == 2
+    assert client.post("/api/withdraw/" + key).is_success
+    assert client.get("/api/impact/" + key).status_code == 409
+    assert ask(client, "优惠券可以叠加吗")["route"] == "人工"
+
+
+def test_impact_conflict_and_stale_preview(client):
+    k = upload(client).json()["id"]
+    assert client.post("/api/review/" + k).is_success
+    previous = impact(client, k)
+    another = upload(client, "满减另计。", code="99").json()["id"]
+    assert impact(client, another)["conflicts"] == 2
+    publish(client, another)
+    url = "/api/publish/" + k
+    stale = client.post(url, headers={"X-Policy-Snapshot": previous["stamp"]})
+    assert stale.status_code == 409
+    assert not any(j["target"] == k for j in db.rows(db.jobs))
+    fresh = impact(client, k)
+    assert fresh["conflicts"] == 2
+    assert client.post(url, headers={"X-Policy-Snapshot": fresh["stamp"]}).is_success
+
+
+def test_impact_scope_size_time_and_forbidden_access(client):
+    k = upload(
+        client,
+        "大号商品新尺寸",
+        topic="product",
+        size="大号",
+        code="09",
+        start="2026-12-15",
+        faq="",
+    ).json()["id"]
+    info = impact(client, k)
+    assert info["changed"] == 1
+    assert {r["order"] for r in info["rows"]} == {"A090", "A101", "A104"}
+    assert client.get("/api/impact/missing").status_code == 404
+    login(client, "one")
+    assert client.get("/api/impact/" + k).status_code == 403
+    login(client)
+    with db.engine.begin() as conn:
+        ops = db.get(conn, db.users, "ops")
+        db.update(conn, db.users, "ops", dict(ops, scopes=["B/wear"]))
+    assert client.get("/api/impact/" + k).status_code == 404

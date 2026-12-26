@@ -10,9 +10,10 @@ function warn(s) {
   $("notice").hidden = false;
   setTimeout(() => ($("notice").hidden = true), 3200);
 }
-async function api(path, body) {
+async function api(path, body, snapshot) {
   const headers = { Authorization: me?.token || "" },
     form = body instanceof FormData;
+  if (snapshot) headers["X-Policy-Snapshot"] = snapshot;
   if (!form) headers["Content-Type"] = "application/json";
   const res = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",

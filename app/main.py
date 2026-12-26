@@ -123,6 +123,11 @@ def manage(u=Depends(admin)):
     )
 
 
+@app.get("/api/impact/{key}")
+def impact(key: str, u=Depends(admin)):
+    return govern.impact(key, u)
+
+
 @app.post("/api/import")
 def upload(file: UploadFile, meta: str = Form(), u=Depends(admin)):
     try:
@@ -181,9 +186,11 @@ def history(u=Depends(admin)):
 
 
 @app.post("/api/{op}/{key}")
-def change(op: str, key: str, u=Depends(admin)):
+def change(
+    op: str, key: str, u=Depends(admin), x_policy_snapshot: str | None = Header(None)
+):
     db.require(op in ("review", "publish", "withdraw"), "未知操作", 404)
-    return govern.change(key, op, u)
+    return govern.change(key, op, u, x_policy_snapshot)
 
 
 app.mount("/", StaticFiles(directory="app/static", html=True))
