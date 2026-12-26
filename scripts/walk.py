@@ -40,6 +40,13 @@ with sync_playwright() as pw:
     page.select_option("#scope", "B/wear")
     page.select_option("#order", "B201")
     send("这单拆封了还能退吗？", "不支持")
+    send("还没拆开", "未拆封且满足")
+    send("已经开封了。", "不支持")
+    send("A101 和 A103 的退款进度", "一次核对一笔")
+    assert page.input_value("#order") == ""
+    send("这单呢", "订单号")
+    send("A101", "审核中")
+    assert page.input_value("#order") == "A101"
     page.select_option("#role", "one")
     page.wait_for_function("document.querySelectorAll('#scope option').length===1")
     assert page.locator("nav button:visible").count() == 1

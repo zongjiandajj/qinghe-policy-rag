@@ -12,6 +12,28 @@ from . import store as db
 from .data import ORDERS, TODAY
 
 
+# Match a negated phrase as a whole so “没拆封” never counts as “拆封”.
+PACKAGING = re.compile(
+    r"(?P<closed>(?:还没(?:有)?|没(?:有)?|尚未|未)(?:拆封|拆开|开封|打开|撕开|拆)(?:过|了)?)"
+    r"|(?:已经|已)?(?:拆封|拆开|开封|打开|撕开|拆了)(?:过|了)?"
+)
+SIZE = re.compile("大号|小号|标准装")
+
+
+def packaging_states(q):
+    return {"closed" if m["closed"] else "open" for m in PACKAGING.finditer(q)}
+
+
+def followup(q):
+    return bool(
+        re.fullmatch(
+            r"(?:订单[号是：: ]*)?[ABab]\d{3,}[呢吗？? ]*|(?:那|换成)?(?:这单|这笔|这款|大号|小号|标准装)呢?[？?]*",
+            q,
+        )
+        or PACKAGING.fullmatch(q.rstrip("呢吗。？！?! "))
+    )
+
+
 class Ask(BaseModel):
     model_config = ConfigDict(extra="forbid")
     q: str = Field(min_length=1, max_length=300)
@@ -79,9 +101,9 @@ def action(q, o, parents):
             re.sub("没穿过|没洗过|未穿过|未洗过", "", q),
         ):
             return None
-        elif re.search("未拆封|没拆封|没有拆封|没拆过|还没拆|未开封", q):
+        elif packaging_states(q) == {"closed"}:
             s = "未拆封且满足条款条件，可申请退货。"
-        elif not re.search("拆|打开|撕开|已开封", q):
+        elif not packaging_states(q):
             s = p["body"] + "请确认是否已拆封。"
         elif p["allow"]:
             s = "若仅拆外包装、吊牌完整且未穿洗，可申请退货。"
@@ -153,23 +175,21 @@ def ask(u, a):
     for code in typed + [a.order]:
         if code:
             orders.resolve(u, code)
-    oid = typed[-1] if typed else a.order
+    multiple = len(set(typed)) > 1
+    oid = "" if multiple else (typed[0] if typed else a.order)
     # Keep the intent for a new order but never carry over the old item's state.
     switched = bool(prev.get("order") and oid and oid != prev["order"])
-    follow = bool(
-        re.fullmatch(
-            r"(?:订单[号是：: ]*)?[ABab]\d{3,}[呢吗？? ]*|(?:那|换成)?(?:这单|这笔|这款|大号|小号|未拆封|拆封了|没拆封)呢?[？?]*",
-            q,
-        )
-    )
+    follow = followup(q)
     if follow and prev and (oid or prev["shop"] == a.shop and prev["cat"] == a.cat):
         prior = prev["q"]
-        if switched and "return" in topics(prior):
-            prior = "这单能退吗？"
-        if "拆封" in q:
-            prior = re.sub("未拆封|没拆封|拆封了?", "", prior)
-        if re.search("大号|小号", q):
-            prior = re.sub("大号|小号", "", prior)
+        if switched:
+            prior = "这单能退吗？" if "return" in topics(prior) else SIZE.sub("", prior)
+        if packaging_states(q):
+            prior = PACKAGING.sub("", prior)
+            if "return" in topics(prev["q"]) and "return" not in topics(prior):
+                prior += "能退吗？"
+        if SIZE.search(q):
+            prior = SIZE.sub("", prior)
         q = (prior + " " + re.sub("[ABab][0-9]+", "", q)).strip()
         oid = oid or prev.get("order", "")
         db.require(len(q) <= 450, "请重新描述本次问题", 422)
@@ -183,7 +203,7 @@ def ask(u, a):
         db.require(
             (o["shop"], o["cat"]) == (a.shop, a.cat), "订单和店铺类目不匹配", 403
         )
-    sizes = re.findall("大号|小号|标准装", q)
+    sizes = SIZE.findall(q)
     if sizes and not oid:
         o["size"] = sizes[-1]
     wants = topics(q)
@@ -263,7 +283,7 @@ def ask(u, a):
     def human(why, refs=None):
         return done("人工", "暂时无法确认，请转交专员核实。", refs, why)
 
-    if len(set(typed)) > 1:
+    if multiple:
         return done("追问", "请一次核对一笔订单，先提供一个订单号。")
     if not wants or re.search(
         "赔付|转人工|损坏|已使用|用过了|质量问题|破损|直接退款|帮我退|执行退款", q
@@ -282,9 +302,13 @@ def ask(u, a):
         return done("追问", "请一次确认一个商品规格。")
     if sizes and sizes[-1] != o["size"]:
         return done("追问", "当前订单规格不符，请选择对应规格的订单。")
+    states = packaging_states(q)
+    if "return" in wants and len(states) > 1:
+        return done("追问", "同时提到已拆封和未拆封，请确认当前商品的拆封状态。")
     if (
         "return" in wants
-        and not re.search("拆|穿过|洗过|吊牌|无理由|包装", q)
+        and not states
+        and not re.search("穿过|洗过|吊牌|无理由|包装", q)
         and len(wants) == 1
     ):
         return done("追问", "请确认是否已拆封、穿洗或剪掉吊牌。")

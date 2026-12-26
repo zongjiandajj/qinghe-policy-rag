@@ -360,3 +360,47 @@ def test_readiness(client):
     for j in db.rows(db.jobs):
         govern.process(j["id"])
     assert client.get("/ready").json()["ready"]
+
+
+@pytest.mark.parametrize("reply", ["没拆", "还没拆开", "没有开封", "包装完整，未拆封。"])
+def test_unopened_followup(client, reply):
+    assert ask(client, "能退吗", "B201")["route"] == "追问"
+    result = ask(client, reply, "B201")
+    assert "未拆封且满足" in result["text"]
+    assert result["refs"][0]["id"] == "B-WEAR-01-v1"
+
+
+def test_correct_opening_state(client):
+    assert "可申请" in ask(client, "还没拆封能退吗", "B201")["text"]
+    assert "不支持" in ask(client, "已经开封了。", "B201")["text"]
+    assert "可申请" in ask(client, "没开封", "B201")["text"]
+
+
+def test_conflicting_state_requires_clarification(client):
+    result = ask(client, "外包装拆封了，内包装未拆封，能退吗", "B201")
+    assert result["route"] == "追问" and not result["refs"]
+    assert "不支持" in ask(client, "已拆封", "B201")["text"]
+
+
+def test_multiple_orders_do_not_select_last(client):
+    response = ask(client, "A101 和 A103 的退款进度", "")
+    assert response["route"] == "追问" and not response["order"]
+    assert ask(client, "这单呢", "")["route"] == "追问"
+    assert "审核中" in ask(client, "A101", "")["text"]
+
+
+def test_order_switch_resets_size(client):
+    assert "112" in ask(client, "大号尺寸是多少")["text"]
+    assert "96" in ask(client, "A103", "")["text"]
+
+
+def test_multiple_orders_clear_explicit_selection_and_check_each_scope(client):
+    assert not ask(client, "A101 和 A103 的退款进度", "A101")["order"]
+    login(client, "one")
+    assert client.post("/api/ask", json={"q": "A101 和 B201 的退款进度"}).status_code == 403
+
+
+def test_switch_after_correction_does_not_grant_return(client):
+    assert "可申请" in ask(client, "还没拆开，能退吗？")["text"]
+    assert ask(client, "B201", "")["route"] == "追问"
+    assert "不支持" in ask(client, "拆开了", "B201")["text"]

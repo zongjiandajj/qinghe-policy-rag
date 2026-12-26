@@ -159,6 +159,8 @@ async function send(q) {
     if (o) {
       $("scope").value = o.shop + "/" + o.cat;
       orders(o.id);
+    } else if (!r.order && $("order").value) {
+      orders("");
     }
     $("source").textContent = "点击回答中的条款查看原文。";
     bubble(
