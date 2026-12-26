@@ -670,3 +670,86 @@ def test_history_limited_after_filters(client):
     assert [r["id"] for r in client.get("/api/log").json()] == [
         str(i) for i in range(29, 4, -1)
     ]
+
+
+def test_same_identity_and_session_name_cannot_share_followups_between_logins(client):
+    original = client.headers["authorization"]
+    ask(client)
+    login(client)
+    current = client.headers["authorization"]
+    assert current != original
+    assert not ask(client, "这单呢", "")["order"]
+    client.headers["authorization"] = original
+    assert ask(client, "这单呢", "")["order"] == "A101"
+    assert not ask(client, "这单呢", "", session="another")["order"]
+    for token in (original, current):
+        assert token not in json.dumps(client.get("/api/log").json())
+        assert all(token not in k for k in db.cache.local if k.startswith("session:"))
+
+
+def test_replay_does_not_change_cached_answer_or_conversation(client):
+    answer = ask(client, "退货运费谁承担")
+    db.cache.expire_answers()
+    before = dict(db.cache.local)
+    result = client.post("/api/replay/" + answer["id"]).raise_for_status().json()
+    assert result["after"]["route"] == "FAQ"
+    assert db.cache.local == before
+    assert ask(client, "退货运费谁承担")["route"] == "FAQ"
+
+
+def test_cache_eviction_by_partition_and_monotonic_ttl(monkeypatch):
+    monkeypatch.delenv("QH_REDIS", raising=False)
+    value = [5.0]
+    cache = db.Cache(clock=lambda: value[0], capacity=2)
+    for key in ("login:x", "session:x", "faq:x", "answer:1", "answer:2"):
+        cache.set(key, key, 10)
+    assert cache.read("answer:1") == "answer:1"
+    cache.set("answer:3", "new", 50)
+    assert cache.read("answer:2") is None
+    assert cache.read("login:x") and cache.read("session:x") and cache.read("faq:x")
+    value[0] = 15.0
+    assert cache.read("login:x") is None and "login:x" not in cache.local
+    cache.set("answer:4", "a")
+    assert "answer:1" not in cache.local and cache.read("answer:3") == "new"
+    value[0] = 80.0
+    cache.set("session:2", "b")
+    assert set(cache.local) == {"answer:4", "session:2"}
+
+
+def test_invalidation_under_load_cannot_drop_live_logins(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.delenv("QH_REDIS", raising=False)
+    cache = db.Cache(capacity=128)
+
+    def issue(i):
+        cache.set(f"login:{i}", i)
+        for n in range(20):
+            cache.set(f"answer:{i}-{n}", "trial")
+            if n % 4 == 0:
+                cache.expire_answers()
+        return cache.read(f"login:{i}")
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert list(pool.map(issue, range(96))) == list(range(96))
+    cache.expire_answers()
+    assert len(cache.local) == 96
+    assert all(cache.read(f"login:{i}") == i for i in range(96))
+
+
+def test_redis_unavailable_rejects_identity_without_local_fallback(client):
+    from redis.exceptions import ConnectionError
+
+    class Broken:
+        def fail(self, *args):
+            raise ConnectionError("private-endpoint")
+
+        get = setex = ping = fail
+
+    db.cache.redis = Broken()
+    for r in (
+        client.get("/health"),
+        client.get("/api/manage"),
+        client.post("/api/login/ops"),
+    ):
+        assert r.status_code == 503 and "private-endpoint" not in r.text

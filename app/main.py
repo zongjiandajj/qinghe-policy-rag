@@ -4,8 +4,10 @@ import threading
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Form, Header, UploadFile
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
+from redis.exceptions import RedisError
 
 from . import engine, govern
 from . import store as db
@@ -29,6 +31,13 @@ async def lifespan(app):
 
 
 app = FastAPI(title="青禾 · 政策问答", lifespan=lifespan)
+
+
+@app.exception_handler(RedisError)
+async def cache_unavailable(request, exc):
+    return JSONResponse(
+        status_code=503, content={"detail": "缓存服务暂时不可用，请稍后重试"}
+    )
 
 
 def user(authorization: str = Header("")):
@@ -99,8 +108,9 @@ def login(key: str):
 
 
 @app.post("/api/ask")
-def ask(a: engine.Ask, u=Depends(user)):
-    return engine.ask(u, a)
+def ask(a: engine.Ask, u=Depends(user), authorization: str = Header("")):
+    # Identical mock operators may have independent browser logins.
+    return engine.ask(u, a, login_scope=db.digest(authorization))
 
 
 @app.get("/api/source/{key}")

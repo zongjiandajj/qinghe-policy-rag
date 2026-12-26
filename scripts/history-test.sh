@@ -49,6 +49,7 @@ unset QH_API_KEY QH_ENDPOINT QH_MODE
 "$python_bin" - <<'PY'
 from fastapi.testclient import TestClient
 from app.main import app
+from app import store as db
 
 with TestClient(app) as c:
     mode = c.get("/health").raise_for_status().json()
@@ -66,6 +67,20 @@ with TestClient(app) as c:
         cached.append(answer["id"])
     logs = c.get("/api/log").raise_for_status().json()
     assert [log["id"] for log in logs] == list(reversed(cached[-25:]))
+    first_token = c.headers["authorization"]
+    c.headers["authorization"] = c.post("/api/login/ops").raise_for_status().json()["token"]
+    def followup():
+        return c.post("/api/ask", json={"q": "这单呢"}).raise_for_status().json()
+    assert not followup()["order"]
+    c.headers["authorization"] = first_token
+    assert followup()["order"] == "A101"
+    def session_keys():
+        return set(db.cache.redis.scan_iter("qh:session:*"))
+    keys = session_keys()
+    assert len(keys) == 2
+    db.cache.expire_answers()
+    assert c.post("/api/replay/" + cached[-1]).raise_for_status().json()["after"]["route"] == "FAQ"
+    assert session_keys() == keys and ask()["route"] == "FAQ"
     key = "A-WEAR-02-v1"
     impact = c.get("/api/impact/" + key).raise_for_status().json()
     assert impact["gaps"] == 4
@@ -74,5 +89,15 @@ with TestClient(app) as c:
     assert trial["after"]["route"] == "人工"
     assert trial["changes"] == {"added": [], "removed": [key], "answer": "changed"}
     assert ask()["route"] == "人工"
-    print("PASS MySQL / Redis: newest 25, replay, withdrawal, stale cache exclusion")
+    print("PASS MySQL / Redis: newest 25, login isolation, replay, withdrawal, stale cache exclusion")
+PY
+compose_history stop redis
+"$python_bin" - <<'PY'
+from fastapi.testclient import TestClient
+from app.main import app
+
+with TestClient(app) as c:
+    for result in (c.get("/health"), c.post("/api/login/ops")):
+        assert result.status_code == 503 and "缓存服务" in result.json()["detail"]
+    print("PASS unavailable Redis returns 503")
 PY

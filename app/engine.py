@@ -170,7 +170,7 @@ def session_context(value):
     return value
 
 
-def ask(u, a):
+def ask(u, a, *, login_scope="offline", replaying=False):
     start = time.perf_counter()
     t = {
         "id": uuid.uuid4().hex[:12],
@@ -184,8 +184,8 @@ def ask(u, a):
     q = a.q.strip()
     db.require(q, "请输入问题", 422)
     db.require(db.allowed(u, dict(shop=a.shop, cat=a.cat)))
-    sess = "session:" + db.digest([u, a.session])
-    prev = session_context(db.cache.read(sess))
+    sess = "session:" + db.digest([u, login_scope, a.session])
+    prev = {} if replaying else session_context(db.cache.read(sess))
     typed = re.findall(r"(?<![A-Z0-9])[AB]\d{3,}(?!\d)", q.upper())
     for code in typed + [a.order]:
         if code:
@@ -228,10 +228,13 @@ def ask(u, a):
         filters={k: v for k, v in o.items() if k not in ["refund", "shipping"]},
         topics=wants,
     )
-    db.cache.set(
-        sess,
-        dict(q=re.sub("[ABab][0-9]+", "", q), order=oid, shop=o["shop"], cat=o["cat"]),
-    )
+    if not replaying:
+        db.cache.set(
+            sess,
+            dict(
+                q=re.sub("[ABab][0-9]+", "", q), order=oid, shop=o["shop"], cat=o["cat"]
+            ),
+        )
     lapse("鉴权与分流", start)
 
     def done(route, msg, refs=None, why="", key=None):
@@ -278,7 +281,7 @@ def ask(u, a):
             r["handoff"] = dict(
                 known=t["filters"], candidates=[p["id"] for p in refs], check=why
             )
-        if key and refs and route != "人工":
+        if not replaying and key and refs and route != "人工":
             db.cache.set(key, dict(ids=t["verified"], text=msg))
         lapse("总计", start)
         t.update(route=route, reason=why, answer_digest=db.digest(msg))
@@ -362,7 +365,7 @@ def ask(u, a):
     key = "answer:" + db.digest(
         [u, o, q, stamp, os.getenv("QH_MODE"), online(), os.getenv("QH_MODEL")]
     )
-    hit = None if a.fresh else db.cache.read(key)
+    hit = None if (replaying or a.fresh) else db.cache.read(key)
     if (
         isinstance(hit, dict)
         and hit.get("ids") == [p["id"] for p in relevant]
@@ -427,9 +430,8 @@ def replay(u, key):
         shop=before["filters"]["shop"],
         cat=before["filters"]["cat"],
         fresh=True,
-        session=uuid.uuid4().hex,
     )
-    result = ask(u, request)
+    result = ask(u, request, replaying=True)
     current = db.identity(u["id"])
     db.require(
         current["ops"] and db.allowed(current, before["filters"]) and "trace" in result
