@@ -1,12 +1,83 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>青禾 · 政策工作台</title><link rel="stylesheet" href="/base.css">
-<header><div class="bar"><strong><svg viewBox="0 0 36 36" width="34"><rect width="36" height="36" rx="10" fill="#126654"/><path d="M9 26 Q9 10 27 8 Q27 24 12 24 M10 26 L21 15" fill="#bdeeba" stroke="#fff" stroke-width="1.6"/></svg>青禾 <span>政策工作台</span></strong>
-<nav><button class="on" onclick="tab(0)">客服问答</button><button onclick="tab(1)">知识管理</button><button onclick="tab(2)">检索与评测</button></nav>
-<select id="role" aria-label="模拟身份"><option value="ops">运营 · 林澈</option><option value="one">客服 · 小青</option><option value="two">客服 · 小禾</option></select></div></header>
-<main><div class="heading"><div><small>QINGHE &nbsp; / &nbsp; POLICY DESK</small><h1 id="title">客服问答台</h1></div><div class="muted" id="mode"></div></div>
-<section id="desk"><article class="chat"><div class="top"><b>政策咨询</b><button onclick="reset()">＋ 新对话</button></div><div id="feed" aria-live="polite"></div>
-<div id="prompts"></div><form id="compose"><textarea id="q" aria-label="买家问题" placeholder="输入买家的问题，或补充订单号…" maxlength="300" required></textarea><button class="primary" id="send">发送 ↑</button></form></article>
-<aside><article><div class="top"><b>接待信息</b><em>模拟订单</em></div><div class="pad"><label>授权店铺与类目<select id="scope"></select></label><label>关联订单<select id="order"></select></label><div id="detail"></div></div></article>
-<article><div class="top"><b>条款原文</b><small>依据核验</small></div><div id="source" class="pad muted"></div></article></aside></section>
-<section id="manage" hidden></section><section id="lab" hidden></section>
-<footer>所有店铺、订单和政策均为虚构 · 业务日期 2026-12-20 · 仅供本地演示</footer></main><div id="notice" hidden></div>
-<script src="/desk.js"></script><script src="/admin.js"></script></html>
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>青禾 · 政策工作台</title
+  ><link rel="stylesheet" href="/base.css" />
+  <header>
+    <div class="bar">
+      <strong
+        ><svg viewBox="0 0 36 36" width="34">
+          <rect width="36" height="36" rx="10" fill="#126654" />
+          <path
+            d="M9 26 Q9 10 27 8 Q27 24 12 24 M10 26 L21 15"
+            fill="#bdeeba"
+            stroke="#fff"
+            stroke-width="1.6"
+          /></svg
+        >青禾 <span>政策工作台</span></strong
+      >
+      <nav>
+        <button class="on" onclick="tab(0)">客服问答</button
+        ><button onclick="tab(1)">知识管理</button
+        ><button onclick="tab(2)">检索与评测</button>
+      </nav>
+      <select id="role" aria-label="模拟身份">
+        <option value="ops">运营 · 林澈</option>
+        <option value="one">客服 · 小青</option>
+        <option value="two">客服 · 小禾</option>
+      </select>
+    </div>
+  </header>
+  <main>
+    <div class="heading">
+      <div>
+        <small>QINGHE &nbsp; / &nbsp; POLICY DESK</small>
+        <h1 id="title">客服问答台</h1>
+      </div>
+      <div class="muted" id="mode"></div>
+    </div>
+    <section id="desk">
+      <article class="chat">
+        <div class="top">
+          <b>政策咨询</b><button onclick="reset()">＋ 新对话</button>
+        </div>
+        <div id="feed" aria-live="polite"></div>
+        <div id="prompts"></div>
+        <form id="compose">
+          <textarea
+            id="q"
+            aria-label="买家问题"
+            placeholder="输入买家的问题，或补充订单号…"
+            maxlength="300"
+            required
+          ></textarea
+          ><button class="primary" id="send">发送 ↑</button>
+        </form>
+      </article>
+      <aside>
+        <article>
+          <div class="top"><b>接待信息</b><em>模拟订单</em></div>
+          <div class="pad">
+            <label>授权店铺与类目<select id="scope"></select></label
+            ><label>关联订单<select id="order"></select></label>
+            <div id="detail"></div>
+          </div>
+        </article>
+        <article>
+          <div class="top"><b>条款原文</b><small>依据核验</small></div>
+          <div id="source" class="pad muted"></div>
+        </article>
+      </aside>
+    </section>
+    <section id="manage" hidden></section>
+    <section id="lab" hidden></section>
+    <footer>
+      所有店铺、订单和政策均为虚构 · 业务日期 2026-12-20 · 仅供本地演示
+    </footer>
+  </main>
+  <div id="notice" hidden></div>
+  <script src="/desk.js"></script>
+  <script src="/admin.js"></script>
+</html>

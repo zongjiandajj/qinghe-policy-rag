@@ -53,6 +53,32 @@ services:
       interval: 5s
       timeout: 4s
       retries: 30
+  web:
+    profiles: ["web"]
+    build:
+      context: .
+      args:
+        SEARCH: ${QH_SEARCH:-0}
+    ports: ["127.0.0.1:${QH_WEB_PORT:-18762}:8000"]
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      milvus: {condition: service_healthy}
+    volumes: ["./models:/srv/models:ro"]
+    environment:
+      QH_DB: mysql+pymysql://policy:${QH_PASSWORD}@mysql:3306/policy?charset=utf8mb4
+      QH_REDIS: redis://redis:6379/0
+      QH_MILVUS: http://milvus:19530
+      QH_MODE: ${QH_MODE:-BM25}
+      QH_WEIGHT: ${QH_WEIGHT:-0.6}
+      QH_MODEL: ${QH_MODEL:-deepseek-v4.1-flash}
+      QH_API_KEY: ${QH_API_KEY:-}
+      QH_ENDPOINT: ${QH_ENDPOINT:-}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 4s
+      retries: 40
 volumes:
   db:
   cache:

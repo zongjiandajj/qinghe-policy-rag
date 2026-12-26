@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+scripts/check-models.sh
 . scripts/env.sh
 key=qh_qa_$(openssl rand -hex 5)
 docker compose exec -T mysql sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot' <<SQL

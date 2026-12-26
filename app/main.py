@@ -1,94 +1,189 @@
-import os,secrets,threading
-from fastapi import UploadFile, Form
-from pydantic import ValidationError
-from . import govern
+import os
+import secrets
+import threading
 from contextlib import asynccontextmanager
-from fastapi import FastAPI,Depends,Header
+
+from fastapi import Depends, FastAPI, Form, Header, UploadFile
 from fastapi.staticfiles import StaticFiles
-from . import store as db,engine
-from .data import SHOPS,CATS,ORDERS,TODAY
+from pydantic import ValidationError
+
+from . import engine, govern
+from . import store as db
+from .data import CATS, ORDERS, SHOPS, TODAY
+
 
 @asynccontextmanager
 async def lifespan(app):
     db.init()
-    stop=threading.Event()
-    if os.getenv('QH_WORKER','1')=='1':
-        th=threading.Thread(target=govern.worker,args=(stop,),daemon=True)
+    engine.search.jieba.initialize()
+    stop = threading.Event()
+    if os.getenv("QH_WORKER", "1") == "1":
+        th = threading.Thread(target=govern.worker, args=(stop,), daemon=True)
         th.start()
-    try:yield
+    try:
+        yield
     finally:
         stop.set()
-        if os.getenv('QH_WORKER','1')=='1':th.join(10)
+        if os.getenv("QH_WORKER", "1") == "1":
+            th.join(10)
 
-app=FastAPI(title='青禾 · 政策问答',lifespan=lifespan)
 
-def user(authorization:str=Header('')):
-    k=db.cache.read('login:'+authorization)
-    db.require(k,'请选择模拟身份',401)
+app = FastAPI(title="青禾 · 政策问答", lifespan=lifespan)
+
+
+def user(authorization: str = Header("")):
+    k = db.cache.read("login:" + authorization)
+    db.require(k, "请选择模拟身份", 401)
     return db.identity(k)
+
+
 def admin(u=Depends(user)):
-    db.require(u['ops'])
+    db.require(u["ops"])
     return u
 
-@app.get('/health')
-def health():
-    with db.engine.connect() as c:c.execute(db.sa.text('SELECT 1'))
-    if db.cache.redis:db.cache.redis.ping()
-    return dict(sql=db.engine.name,cache='Redis' if db.cache.redis else '内存',search=os.getenv('QH_MODE','BM25'),generation=os.getenv('QH_MODEL','deepseek-v4.1-flash') if os.getenv('QH_API_KEY') or os.getenv('QH_ENDPOINT') else '离线原文提取')
 
-@app.post('/api/login/{key}')
-def login(key:str):
-    u=db.identity(key)
-    token=secrets.token_urlsafe(24)
-    db.cache.set('login:'+token,key,86400)
-    return dict(token=token,user=u,orders=[o for o in ORDERS.values() if db.allowed(u,o)],shops=SHOPS,cats=CATS,today=TODAY,mode=health())
-@app.post('/api/ask')
-def ask(a:engine.Ask,u=Depends(user)):
-    return engine.ask(u,a)
-@app.get('/api/source/{key}')
-def source(key:str,u=Depends(user)):
-    with db.engine.connect() as c:p=db.get(c,db.policies,key)
-    db.require(db.allowed(u,p) and p['status']=='live','条款不可用',404)
+@app.get("/health")
+def health():
+    with db.engine.connect() as c:
+        c.execute(db.sa.text("SELECT 1"))
+    if db.cache.redis:
+        db.cache.redis.ping()
+    if os.getenv("QH_MODE") == "BGE-M3":
+        from .vector import client
+
+        client().get_server_version()
+    return runtime_mode()
+
+
+def runtime_mode():
+    return dict(
+        sql=db.engine.name,
+        cache="Redis" if db.cache.redis else "内存",
+        search=os.getenv("QH_MODE", "BM25"),
+        generation=os.getenv("QH_MODEL", "deepseek-v4.1-flash")
+        if os.getenv("QH_API_KEY") or os.getenv("QH_ENDPOINT")
+        else "离线原文提取",
+    )
+
+
+@app.get("/ready")
+def ready():
+    mode = health()
+    outstanding = [
+        j
+        for j in db.rows(db.jobs)
+        if j.get("backend") != mode["search"] or j["state"] != "done"
+    ]
+    return dict(
+        ready=not outstanding,
+        pending=len(outstanding),
+        failed=sum(j["state"] == "failed" for j in outstanding),
+        **mode,
+    )
+
+
+@app.post("/api/login/{key}")
+def login(key: str):
+    u = db.identity(key)
+    token = secrets.token_urlsafe(24)
+    db.cache.set("login:" + token, key, 86400)
+    return dict(
+        token=token,
+        user=u,
+        orders=[o for o in ORDERS.values() if db.allowed(u, o)],
+        shops=SHOPS,
+        cats=CATS,
+        today=TODAY,
+        mode=runtime_mode(),
+    )
+
+
+@app.post("/api/ask")
+def ask(a: engine.Ask, u=Depends(user)):
+    return engine.ask(u, a)
+
+
+@app.get("/api/source/{key}")
+def source(key: str, u=Depends(user)):
+    with db.engine.connect() as c:
+        p = db.get(c, db.policies, key)
+    db.require(db.allowed(u, p) and p["status"] == "live", "条款不可用", 404)
     return p
-@app.get('/api/manage')
+
+
+@app.get("/api/manage")
 def manage(u=Depends(admin)):
-    docs=[p for p in db.rows(db.policies) if db.allowed(u,p)]
-    keys={p['id'] for p in docs}
-    return dict(docs=[govern.display(p,docs) for p in docs],jobs=[j for j in db.rows(db.jobs) if j['target'] in keys],paused=govern.paused.is_set(),topics=govern.TOPICS)
-@app.post('/api/import')
-def upload(file:UploadFile,meta:str=Form(),u=Depends(admin)):
-    try:f=govern.Form.model_validate_json(meta)
-    except ValidationError:raise db.HTTPException(422,'检查编号、日期、主题和标题')
-    return govern.preview(f,file.filename,file.file.read(3000001),u)
-@app.post('/api/sync/{op}')
-def control(op:str,u=Depends(admin)):
-    if op=='pause':govern.paused.set()
-    elif op=='resume':govern.paused.clear()
+    docs = [p for p in db.rows(db.policies) if db.allowed(u, p)]
+    keys = {p["id"] for p in docs}
+    return dict(
+        docs=[govern.display(p, docs) for p in docs],
+        jobs=[j for j in db.rows(db.jobs) if j["target"] in keys],
+        paused=govern.paused.is_set(),
+        topics=govern.TOPICS,
+    )
+
+
+@app.post("/api/import")
+def upload(file: UploadFile, meta: str = Form(), u=Depends(admin)):
+    try:
+        f = govern.Form.model_validate_json(meta)
+    except ValidationError:
+        raise db.HTTPException(422, "检查编号、日期、主题和标题")
+    return govern.preview(f, file.filename, file.file.read(3000001), u)
+
+
+@app.post("/api/sync/{op}")
+def control(op: str, u=Depends(admin)):
+    if op == "pause":
+        govern.paused.set()
+    elif op == "resume":
+        govern.paused.clear()
     else:
         with db.engine.connect() as c:
-            j=db.get(c,db.jobs,op)
-            db.require(j and db.allowed(u,db.get(c,db.policies,j['target'])))
-        return govern.process(op,True)
-    return {'paused':govern.paused.is_set()}
-@app.post('/api/compare')
-def compare(a:engine.Ask,u=Depends(admin)):
-    from .eval import compare
-    db.require(os.getenv('QH_MODE')=='BGE-M3','当前为词法模式，请先启用 BGE-M3',409)
-    return [compare(u,a.q,a.order,m,float(os.getenv('QH_WEIGHT','.6'))) for m in ('dense','hybrid')]
+            j = db.get(c, db.jobs, op)
+            db.require(j and db.allowed(u, db.get(c, db.policies, j["target"])))
+        return govern.process(op, True)
+    return {"paused": govern.paused.is_set()}
 
-@app.get('/api/log')
+
+@app.post("/api/compare")
+def compare(a: engine.Ask, u=Depends(admin)):
+    from .eval import compare
+
+    db.require(os.getenv("QH_MODE") == "BGE-M3", "当前为词法模式，请先启用 BGE-M3", 409)
+    from .data import ORDERS
+
+    db.require(db.allowed(u, ORDERS.get(a.order)))
+    snapshot = db.snapshot(u, {**ORDERS[a.order], "applied": TODAY})
+    pair = [
+        compare(u, a.q, a.order, m, float(os.getenv("QH_WEIGHT", ".6")))
+        for m in ("dense", "hybrid")
+    ]
+    db.require(
+        snapshot
+        == db.snapshot(db.identity(u["id"]), {**ORDERS[a.order], "applied": TODAY}),
+        "对照期间政策变化",
+        409,
+    )
+    return pair
+
+
+@app.get("/api/log")
 def history(u=Depends(admin)):
-    out=[]
-    for row in sorted(db.rows(db.audit),key=lambda x:-x['ts']):
-        t=row.get('trace')
-        if t and row['user']==u['id'] and db.allowed(u,t['filters']):
+    out = []
+    for row in sorted(db.rows(db.audit), key=lambda x: -x["ts"]):
+        t = row.get("trace")
+        if t and row["user"] == u["id"] and db.allowed(u, t["filters"]):
             out.append(t)
-        if len(out)==25:break
+        if len(out) == 25:
+            break
     return out
 
-@app.post('/api/{op}/{key}')
-def change(op:str,key:str,u=Depends(admin)):
-    db.require(op in ('review','publish','withdraw'),'未知操作',404)
-    return govern.change(key,op,u)
 
-app.mount('/',StaticFiles(directory='app/static',html=True))
+@app.post("/api/{op}/{key}")
+def change(op: str, key: str, u=Depends(admin)):
+    db.require(op in ("review", "publish", "withdraw"), "未知操作", 404)
+    return govern.change(key, op, u)
+
+
+app.mount("/", StaticFiles(directory="app/static", html=True))

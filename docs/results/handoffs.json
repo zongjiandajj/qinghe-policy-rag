@@ -1,0 +1,104 @@
+[
+  {
+    "route": "人工",
+    "text": "暂时无法确认，请转交专员核实。",
+    "reason": "需要核实诉求或人工处理",
+    "refs": [],
+    "order": "B201",
+    "id": "3d6af5ebfa24",
+    "handoff": {
+      "known": {
+        "id": "B201",
+        "shop": "B",
+        "cat": "wear",
+        "size": "大号",
+        "received": "2026-12-17",
+        "bought": "2026-12-15",
+        "item": "云棉衬衫",
+        "applied": "2026-12-20"
+      },
+      "candidates": [],
+      "check": "需要核实诉求或人工处理"
+    },
+    "trace": {
+      "id": "3d6af5ebfa24",
+      "ms": {
+        "鉴权与分流": 0.98,
+        "返回复查": 0.8,
+        "总计": 1.83
+      },
+      "calls": {
+        "vector": 0,
+        "cross": 0,
+        "model": 0
+      },
+      "question": "盒子撕掉了还能反悔吗",
+      "order": "B201",
+      "filters": {
+        "id": "B201",
+        "shop": "B",
+        "cat": "wear",
+        "size": "大号",
+        "received": "2026-12-17",
+        "bought": "2026-12-15",
+        "item": "云棉衬衫",
+        "applied": "2026-12-20"
+      },
+      "topics": [],
+      "route": "人工",
+      "reason": "需要核实诉求或人工处理"
+    }
+  },
+  {
+    "route": "人工",
+    "text": "暂时无法确认，请转交专员核实。",
+    "reason": "模拟订单系统未查到进度",
+    "refs": [],
+    "order": "A102",
+    "id": "6a0e7fe61695",
+    "handoff": {
+      "known": {
+        "id": "A102",
+        "shop": "A",
+        "cat": "care",
+        "size": "标准装",
+        "received": "2026-12-18",
+        "bought": "2026-12-16",
+        "item": "净颜洁面乳",
+        "applied": "2026-12-20"
+      },
+      "candidates": [],
+      "check": "模拟订单系统未查到进度"
+    },
+    "trace": {
+      "id": "6a0e7fe61695",
+      "ms": {
+        "鉴权与分流": 0.7,
+        "返回复查": 0.92,
+        "总计": 1.64
+      },
+      "calls": {
+        "vector": 0,
+        "cross": 0,
+        "model": 0
+      },
+      "question": "我的退款到账了吗？",
+      "order": "A102",
+      "filters": {
+        "id": "A102",
+        "shop": "A",
+        "cat": "care",
+        "size": "标准装",
+        "received": "2026-12-18",
+        "bought": "2026-12-16",
+        "item": "净颜洁面乳",
+        "applied": "2026-12-20"
+      },
+      "topics": [
+        "tracking"
+      ],
+      "route": "人工",
+      "reason": "模拟订单系统未查到进度"
+    }
+  }
+]

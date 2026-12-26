@@ -19,3 +19,4 @@ ranker(){
 encoder & pid=$!
 ranker
 wait "$pid"
+scripts/check-models.sh
