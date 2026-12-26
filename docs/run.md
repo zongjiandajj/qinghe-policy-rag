@@ -55,7 +55,7 @@
 .venv/bin/python scripts/verify_results.py
 ```
 
-第一步使用独立数据库，后两项请求使用运行中的本地 Web。trace 会查对应 MySQL 审计与条款。probes 写入两条合成转人工记录，在评测台最近记录中可回放。重测后的请求 ID 和耗时会变化。首次运行需有项目环境、模型及中间件，之前运行过的主库如有政策变更，结果也可能不同。
+第一步使用独立数据库，后两项请求使用运行中的本地 Web。trace 会查对应 MySQL 审计与条款。probes 使用包装破损赔付和未查到退款进度两条合成转人工记录，输出保存在 .local/handoffs.json，在评测台最近记录中可回放。重测后的请求 ID 和耗时会变化。首次运行需有项目环境、模型及中间件，之前运行过的主库如有政策变更，结果也可能不同。
 
 ### 缓存数据异常时的行为
 
@@ -64,3 +64,7 @@
 ```sh
 python -m pytest -q -k 'cache or invalid_session or damaged_redis or invalid_login'
 ```
+
+### 独立复验分流与最终引用
+
+在仓库根目录执行 `python -m scripts.route_replay --out .local/routes.json`。脚本使用临时 SQLite、内存缓存、BM25 和离线提取，不连接主服务。输出路径必须尚不存在，避免覆盖历史结果。对照 `docs/results/routes-before.json` 和 `docs/results/routes-after.json` 检查每条样本的分流主题、路由、引用 ID 和实际回复。

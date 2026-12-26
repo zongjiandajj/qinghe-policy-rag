@@ -14,8 +14,8 @@ from .data import ORDERS, TODAY
 
 # Match a negated phrase as a whole so “没拆封” never counts as “拆封”.
 PACKAGING = re.compile(
-    r"(?P<closed>(?:还没(?:有)?|没(?:有)?|尚未|未)(?:拆封|拆开|开封|打开|撕开|拆)(?:过|了)?)"
-    r"|(?:已经|已)?(?:拆封|拆开|开封|打开|撕开|拆了)(?:过|了)?"
+    r"(?P<closed>(?:还没(?:有)?|没(?:有)?|尚未|未)(?:拆封|拆开|开封|打开|撕开|拆|开过)(?:过|了)?)"
+    r"|(?:已经|已)?(?:拆封|拆开|开封|打开|撕开|拆了|(?:盒子|外盒|包装|封条|袋子)(?:撕掉|拆掉|开过|撕了))(?:过|了)?"
 )
 SIZE = re.compile("大号|小号|标准装")
 
@@ -45,29 +45,30 @@ class Ask(BaseModel):
 
 
 def topics(q):
-    if re.search(
-        r"(?:我的|我这|这单|这笔).{0,8}(?:退款|钱).{0,10}(?:到账|到哪|退回)|退款.{0,6}(?:还没|没到|已到)|包裹到哪|快递到哪|物流在哪|到货了吗|签收了吗",
-        q,
-    ):
-        return ["tracking"]
-    if re.search(
-        "到账了|到账没|退款到哪|退到卡|退款状态|退款进度|退到哪|钱退了|物流到|物流信息|到哪了|发了没|发货了没|发货了吗|物流进度|快递在哪",
-        q,
-    ):
+    if orders.tracking_fields(q):
         return ["tracking"]
     found = []
     for key, pat in [
         ("freight", "运费|邮费"),
         ("promo", "券|满减|叠加|优惠"),
-        ("dispatch", "发货|多久发|发出"),
-        ("address", "地址|改址"),
+        (
+            "dispatch",
+            "发货|多久发|发出|(?:多久|几天|何时|什么时候).{0,4}交给(?:快递|物流|承运商)",
+        ),
+        (
+            "address",
+            "地址|改址|收件人.{0,4}搬家|(?:门牌|街道|小区).{0,4}(?:填错|写错|改)|改.{0,3}(?:门牌|街道)",
+        ),
         ("invoice", "发票|开票"),
-        ("product", "胸围|衣长|尺寸|规格|净含量|容量"),
-        ("refund", "退款|到账"),
+        (
+            "product",
+            "胸围|衣长|尺寸|规格|净含量|容量|(?:多少|几)毫升|肩.{0,4}下摆.{0,3}(?:多长|长度)",
+        ),
+        ("refund", "退款|到账|钱.{0,6}回.{0,3}卡|售后审核.{0,12}卡.{0,6}几天"),
         ("replace", "换货|换码|换一"),
         (
             "return",
-            "拆封|无理由|包装|打开袋子|能否退|能退|可退|可以退|退不退|退货|退掉|退回|吊牌|穿洗",
+            "拆封|无理由|包装|打开袋子|(?:能否退|能退|可退|可以退|想退)(?!款|钱)|退不退|退货|退掉|退回|吊牌|穿洗|(?:盒子|外盒|封条|袋子).{0,8}反悔",
         ),
     ]:
         if re.search(pat, q):
@@ -299,6 +300,8 @@ def ask(u, a):
 
     if multiple:
         return done("追问", "请一次核对一笔订单，先提供一个订单号。")
+    if re.search("另(?:一)?(?:个包裹|笔订单|单货)", q):
+        return done("追问", "涉及不同订单，请分别提供订单号和对应问题。")
     if not wants or re.search(
         "赔付|转人工|损坏|已使用|用过了|质量问题|破损|直接退款|帮我退|执行退款", q
     ):
@@ -306,10 +309,13 @@ def ask(u, a):
     if not oid and any(x in wants for x in ("return", "tracking", "replace")):
         return done("追问", "请提供订单号，我来核对店铺、商品和签收时间。")
     if oid and (
-        ("洁面乳" in q and o["cat"] != "care") or ("衬衫" in q and o["cat"] != "wear")
+        (re.search("洁面乳|洗面奶", q) and o["cat"] != "care")
+        or ("衬衫" in q and o["cat"] != "wear")
     ):
         return done("追问", "当前订单与提问的商品不符，请确认订单号。")
     if wants == ["tracking"]:
+        if len(orders.tracking_fields(q)) > 1:
+            return done("追问", "请问先查询退款进度还是物流进度？")
         result = orders.progress(u, oid, q)
         return done("订单", result) if result else human("模拟订单系统未查到进度")
     if len(set(sizes)) > 1:

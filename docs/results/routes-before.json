@@ -1,0 +1,484 @@
+{
+  "scope": "已知合成回归集 · FastAPI / SQLite / 内存缓存 / BM25 / 离线提取",
+  "summary": {
+    "challenge": {
+      "matched": 0,
+      "n": 8,
+      "routes": {
+        "人工": 7,
+        "RAG": 1
+      }
+    },
+    "dev": {
+      "matched": 3,
+      "n": 4,
+      "routes": {
+        "RAG": 3,
+        "人工": 1
+      }
+    },
+    "test": {
+      "matched": 12,
+      "n": 13,
+      "routes": {
+        "RAG": 12,
+        "追问": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "split": "dev",
+      "family": "退货运费",
+      "order": "A101",
+      "question": "衣服退回去邮费算谁的",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "freight"
+      ],
+      "target": [
+        "A-WEAR-02-v1"
+      ],
+      "actual": [
+        "A-WEAR-02-v1"
+      ],
+      "text": "无理由退货运费由买家承担。质量问题经核实后由商家承担。",
+      "matched": true
+    },
+    {
+      "split": "dev",
+      "family": "换货",
+      "order": "A103",
+      "question": "买错尺码能换一件吗",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "replace"
+      ],
+      "target": [
+        "A-WEAR-06-v1"
+      ],
+      "actual": [
+        "A-WEAR-06-v1"
+      ],
+      "text": "尺码或规格不合适，未使用且包装完整的商品可申请同款换货。仅限库存充足时。",
+      "matched": true
+    },
+    {
+      "split": "dev",
+      "family": "发票",
+      "order": "B201",
+      "question": "开票需要提供什么",
+      "route": "人工",
+      "reason": "前五条证据不足",
+      "topics": [
+        "invoice"
+      ],
+      "target": [
+        "B-WEAR-07-v1"
+      ],
+      "actual": [],
+      "text": "暂时无法确认，请转交专员核实。",
+      "matched": false
+    },
+    {
+      "split": "dev",
+      "family": "优惠叠加",
+      "order": "A102",
+      "question": "满减和券可以同时使用吗",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "promo"
+      ],
+      "target": [
+        "A-CARE-03-v1"
+      ],
+      "actual": [
+        "A-CARE-03-v1"
+      ],
+      "text": "店铺优惠券每单限用 1 张，不能与满减叠加。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "拆封",
+      "order": "A101",
+      "question": "这单拆封了还能退吗？",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "return"
+      ],
+      "target": [
+        "A-WEAR-01-v2"
+      ],
+      "actual": [
+        "A-WEAR-01-v2"
+      ],
+      "text": "已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "拆封",
+      "order": "B201",
+      "question": "外包装已经打开能否退货",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "return"
+      ],
+      "target": [
+        "B-WEAR-01-v1"
+      ],
+      "actual": [
+        "B-WEAR-01-v1"
+      ],
+      "text": "已签收 3 天。拆封后不支持无理由退货。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "拆封",
+      "order": "A102",
+      "question": "洁面乳拆封了能退吗",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "return"
+      ],
+      "target": [
+        "A-CARE-01-v1"
+      ],
+      "actual": [
+        "A-CARE-01-v1"
+      ],
+      "text": "已签收 2 天。拆封后不支持无理由退货。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "拆封",
+      "order": "A090",
+      "question": "我签收二十多天了，能退货吗",
+      "route": "追问",
+      "reason": "",
+      "topics": [
+        "return"
+      ],
+      "target": [
+        "A-WEAR-01-v1"
+      ],
+      "actual": [],
+      "text": "请确认是否已拆封、穿洗或剪掉吊牌。",
+      "matched": false
+    },
+    {
+      "split": "test",
+      "family": "规格",
+      "order": "A101",
+      "question": "大号衬衫胸围有多少厘米",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "product"
+      ],
+      "target": [
+        "A-WEAR-09-v1"
+      ],
+      "actual": [
+        "A-WEAR-09-v1"
+      ],
+      "text": "大号衬衫胸围 112 厘米，衣长 74 厘米。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "规格",
+      "order": "A103",
+      "question": "小号的衣长是多少",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "product"
+      ],
+      "target": [
+        "A-WEAR-010-v1"
+      ],
+      "actual": [
+        "A-WEAR-010-v1"
+      ],
+      "text": "小号衬衫胸围 96 厘米，衣长 66 厘米。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "规格",
+      "order": "B202",
+      "question": "洁面乳容量有多大",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "product"
+      ],
+      "target": [
+        "B-CARE-09-v1"
+      ],
+      "actual": [
+        "B-CARE-09-v1"
+      ],
+      "text": "标准装洁面乳净含量 120 毫升。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "物流",
+      "order": "A101",
+      "question": "现货付款后什么时候发出",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "dispatch"
+      ],
+      "target": [
+        "A-WEAR-04-v1"
+      ],
+      "actual": [
+        "A-WEAR-04-v1"
+      ],
+      "text": "现货付款后 48 小时内发货。预售商品以详情页约定日期为准。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "物流",
+      "order": "B201",
+      "question": "预售商品几天能发货",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "dispatch"
+      ],
+      "target": [
+        "B-WEAR-04-v1"
+      ],
+      "actual": [
+        "B-WEAR-04-v1"
+      ],
+      "text": "现货付款后 48 小时内发货。预售商品以详情页约定日期为准。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "改址",
+      "order": "A101",
+      "question": "发货之后能改收货地址吗",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "address"
+      ],
+      "target": [
+        "A-WEAR-08-v1"
+      ],
+      "actual": [
+        "A-WEAR-08-v1"
+      ],
+      "text": "发货前可以申请修改收货地址，发货后请联系承运商核实。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "退款",
+      "order": "A102",
+      "question": "一般退款需要几天",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "refund"
+      ],
+      "target": [
+        "A-CARE-05-v1"
+      ],
+      "actual": [
+        "A-CARE-05-v1"
+      ],
+      "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "物流和改址",
+      "order": "A101",
+      "question": "现货多久发出，发出后还能改地址吗",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "dispatch",
+        "address"
+      ],
+      "target": [
+        "A-WEAR-04-v1",
+        "A-WEAR-08-v1"
+      ],
+      "actual": [
+        "A-WEAR-04-v1",
+        "A-WEAR-08-v1"
+      ],
+      "text": "现货付款后 48 小时内发货。预售商品以详情页约定日期为准。 发货前可以申请修改收货地址，发货后请联系承运商核实。",
+      "matched": true
+    },
+    {
+      "split": "test",
+      "family": "规格和拆封",
+      "order": "A101",
+      "question": "大号胸围多少，拆了外包装能退货吗",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "product",
+        "return"
+      ],
+      "target": [
+        "A-WEAR-01-v2",
+        "A-WEAR-09-v1"
+      ],
+      "actual": [
+        "A-WEAR-01-v2",
+        "A-WEAR-09-v1"
+      ],
+      "text": "已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。 大号衬衫胸围 112 厘米，衣长 74 厘米。",
+      "matched": true
+    },
+    {
+      "split": "challenge",
+      "family": "改址",
+      "order": "A101",
+      "question": "已经交到快递小哥手里，收件人搬家了怎么办",
+      "route": "人工",
+      "reason": "需要核实诉求或人工处理",
+      "topics": [],
+      "target": [
+        "A-WEAR-08-v1"
+      ],
+      "actual": [],
+      "text": "暂时无法确认，请转交专员核实。",
+      "matched": false
+    },
+    {
+      "split": "challenge",
+      "family": "退款",
+      "order": "A102",
+      "question": "售后审核过了，原来那张卡还要等几天才有钱",
+      "route": "人工",
+      "reason": "需要核实诉求或人工处理",
+      "topics": [],
+      "target": [
+        "A-CARE-05-v1"
+      ],
+      "actual": [],
+      "text": "暂时无法确认，请转交专员核实。",
+      "matched": false
+    },
+    {
+      "split": "challenge",
+      "family": "规格",
+      "order": "B202",
+      "question": "这支洗面奶一瓶装多少毫升",
+      "route": "人工",
+      "reason": "需要核实诉求或人工处理",
+      "topics": [],
+      "target": [
+        "B-CARE-09-v1"
+      ],
+      "actual": [],
+      "text": "暂时无法确认，请转交专员核实。",
+      "matched": false
+    },
+    {
+      "split": "challenge",
+      "family": "拆封",
+      "order": "B201",
+      "question": "盒子撕掉了还能反悔吗",
+      "route": "人工",
+      "reason": "需要核实诉求或人工处理",
+      "topics": [],
+      "target": [
+        "B-WEAR-01-v1"
+      ],
+      "actual": [],
+      "text": "暂时无法确认，请转交专员核实。",
+      "matched": false
+    },
+    {
+      "split": "challenge",
+      "family": "物流和改址",
+      "order": "B201",
+      "question": "多久交给快递，街道填错了还有救吗",
+      "route": "人工",
+      "reason": "需要核实诉求或人工处理",
+      "topics": [],
+      "target": [
+        "B-WEAR-04-v1",
+        "B-WEAR-08-v1"
+      ],
+      "actual": [],
+      "text": "暂时无法确认，请转交专员核实。",
+      "matched": false
+    },
+    {
+      "split": "challenge",
+      "family": "规格和拆封",
+      "order": "A103",
+      "question": "这件从肩到下摆多长，已经打开袋子了还能退吗",
+      "route": "RAG",
+      "reason": "",
+      "topics": [
+        "return"
+      ],
+      "target": [
+        "A-WEAR-01-v2",
+        "A-WEAR-010-v1"
+      ],
+      "actual": [
+        "A-WEAR-01-v2"
+      ],
+      "text": "已签收 4 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。",
+      "matched": false
+    },
+    {
+      "split": "challenge",
+      "family": "退款和改址",
+      "order": "A101",
+      "question": "钱多久回卡上，另一个包裹门牌填错也能调吗",
+      "route": "人工",
+      "reason": "需要核实诉求或人工处理",
+      "topics": [],
+      "target": [
+        "A-WEAR-05-v1",
+        "A-WEAR-08-v1"
+      ],
+      "actual": [],
+      "text": "暂时无法确认，请转交专员核实。",
+      "matched": false
+    },
+    {
+      "split": "challenge",
+      "family": "拆封和退款",
+      "order": "A102",
+      "question": "盒子开过想退，钱多久回到卡里",
+      "route": "人工",
+      "reason": "需要核实诉求或人工处理",
+      "topics": [],
+      "target": [
+        "A-CARE-01-v1",
+        "A-CARE-05-v1"
+      ],
+      "actual": [],
+      "text": "暂时无法确认，请转交专员核实。",
+      "matched": false
+    }
+  ]
+}

@@ -50,11 +50,29 @@ def chunks(p):
     }
 
 
+# Expand only lexical rankings. Exact FAQ and vector scoring keep the original query.
+LEXICAL_TERMS = {
+    "dispatch": "发货",
+    "address": "地址",
+    "refund": "退款",
+    "return": "退货",
+    "product": "规格",
+    "invoice": "发票",
+}
+
+
 def retrieve(q, docs, t, mode="hybrid", weight=0.6):
     if os.getenv("QH_MODE") == "BGE-M3":
         from .vector import rank
 
         return rank(q, docs, t, mode, weight)
     pairs = [(k, v) for p in docs for k, v in chunks(p).items()]
-    t["lexical"] = bm25(q, pairs)
+    extra = [
+        LEXICAL_TERMS[k]
+        for k in t.get("topics", [])
+        if k in LEXICAL_TERMS and LEXICAL_TERMS[k] not in q
+    ]
+    if extra:
+        t["lexical_terms"] = extra
+    t["lexical"] = bm25("。".join([q, *extra]), pairs)
     return t["lexical"]

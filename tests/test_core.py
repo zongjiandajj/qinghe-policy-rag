@@ -528,3 +528,73 @@ def test_impact_scope_size_time_and_forbidden_access(client):
         ops = db.get(conn, db.users, "ops")
         db.update(conn, db.users, "ops", dict(ops, scopes=["B/wear"]))
     assert client.get("/api/impact/" + k).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("q", "order", "topics", "phrase"),
+    [
+        ("盒子撕掉了还能反悔吗", "B201", ["return"], "不支持"),
+        ("外盒还没打开，想退", "B201", ["return"], "可申请"),
+        ("盒子开过想退，钱多久回到卡里", "A102", ["refund", "return"], "工作日"),
+        ("洗面奶一瓶有多少毫升", "A102", ["product"], "120"),
+        ("收件人搬家了，还能改门牌吗", "B201", ["address"], "承运商"),
+        ("什么时候交给快递，街道写错怎么办", "A101", ["dispatch", "address"], "48"),
+        ("发票抬头怎么填", "A101", ["invoice"], "税号"),
+        ("我的退款到哪了", "A101", ["tracking"], "审核中"),
+    ],
+)
+def test_colloquial_intents(client, q, order, topics, phrase):
+    answer = ask(client, q, order)
+    assert answer["trace"]["topics"] == topics
+    assert phrase in answer["text"]
+    assert len(answer["refs"]) == (0 if topics == ["tracking"] else len(topics))
+
+
+@pytest.mark.parametrize("q", ["盒子好看吗", "开过会了", "今天反悔", "快递小哥搬家了"])
+def test_no_unsupported_inference(client, q):
+    assert ask(client, q)["route"] == "人工"
+
+
+def test_second_parcel_requires_separate_order(client):
+    answer = ask(client, "钱多久回卡上，另一个包裹门牌填错也能调吗")
+    assert answer["route"] == "追问" and not answer["refs"]
+    assert "分别" in answer["text"]
+    assert ask(client, "洗面奶一瓶多少毫升")["route"] == "追问"
+
+
+def test_tracking_does_not_substitute_a_different_status(client):
+    assert "签收" in ask(client, "退款前的快递到哪了")["text"]
+    answer = ask(client, "我的退款到账了吗，快递到哪了")
+    assert answer["route"] == "追问" and "物流" in answer["text"]
+    assert ask(client, "退款进度", "A102")["route"] == "人工"
+
+
+def test_expansion_does_not_make_faq_or_invent_support(client, monkeypatch):
+    q = "瓶子里装多少毫升"
+    result = ask(client, q, "B202")
+    assert result["route"] == "RAG"
+    assert result["trace"]["question"] == q
+    assert result["trace"]["lexical_terms"]
+    monkeypatch.setattr(search, "retrieve", lambda *a: [])
+    assert ask(client, q, "B202", fresh=True)["route"] == "人工"
+
+
+def test_full_routing_replay(client):
+    from pathlib import Path
+
+    from scripts.route_replay import run
+
+    results = Path("docs/results")
+    before = json.loads((results / "routes-before.json").read_text())
+    after = json.loads((results / "routes-after.json").read_text())
+    current = run(client)
+    for group in ("dev", "test", "challenge"):
+        assert current["summary"][group] == after["summary"][group]
+    assert len(before["rows"]) == len(after["rows"]) == len(current["rows"]) == 25
+    for prior, archived, actual in zip(before["rows"], after["rows"], current["rows"]):
+        for key in ("split", "order", "question", "target"):
+            assert prior[key] == archived[key] == actual[key]
+        for key in ("route", "matched", "actual", "topics"):
+            assert archived[key] == actual[key]
+        if not actual["matched"]:
+            assert actual["route"] == "追问" and not actual["actual"]

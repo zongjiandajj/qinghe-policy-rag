@@ -168,7 +168,7 @@ function traceCard(t) {
    .map(([k, v]) => "<div>" + esc(k) + "<b>" + v + " ms</b></div>")
    .join("")}</div>
  <div class="steps">${[["标准问法", t.faq],["向量", t.calls.vector],["重排", t.calls.cross],["生成", t.ms["生成"] !== undefined],["核验", t.verified]].map(([name,on]) => `<span class="${on ? "ran" : ""}">${name} · ${on ? (name==="生成" && !t.calls.model ? "离线提取" : "已执行") : "未执行"}</span>`).join("")}</div>
- <details><summary>授权过滤、适用条件及调用计数</summary>${pretty({ 条件: t.filters, 快照: t.snapshot, 表达式: t.filter_expr, 调用: t.calls, 稠密权重: t.weight })}</details>
+ <details><summary>授权过滤、适用条件及调用计数</summary>${pretty({ 条件: t.filters, 分流主题: t.topics, 词法扩展: t.lexical_terms, 快照: t.snapshot, 表达式: t.filter_expr, 调用: t.calls, 稠密权重: t.weight })}</details>
  ${Object.entries(names)
    .map(([k, name]) => {
      const x = t[k];
