@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI,Depends,Header
 from fastapi.staticfiles import StaticFiles
 from . import store as db,engine
-from .data import USERS,SHOPS,CATS,ORDERS,TODAY
+from .data import SHOPS,CATS,ORDERS,TODAY
 
 @asynccontextmanager
 async def lifespan(app):

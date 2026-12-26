@@ -2,7 +2,7 @@ import time,re,uuid,json,os
 from datetime import date
 from pydantic import BaseModel,Field,ConfigDict
 from . import store as db,search
-from .data import TODAY,ORDERS,SHOPS,CATS
+from .data import TODAY,ORDERS
 
 class Ask(BaseModel):
     model_config=ConfigDict(extra='forbid')

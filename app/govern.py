@@ -3,7 +3,6 @@ import threading,time,re,os,io,zipfile,difflib
 from datetime import date
 from pathlib import Path
 from . import store as db, search
-from .data import SHOPS,CATS
 from fastapi import HTTPException
 from pydantic import BaseModel,Field
 

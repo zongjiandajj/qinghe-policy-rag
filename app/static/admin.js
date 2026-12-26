@@ -1,2 +1,77 @@
-async function managePage(){const d=await api('manage');$('manage').innerHTML='<article class="pad">'+d.docs.map(p=>'<p>'+esc(p.id)+' '+esc(p.body)+' · '+p.status+'</p>').join('')+'</article>'}
-function labPage(){$('lab').innerHTML='<article class="pad"><pre>'+esc(JSON.stringify(last||'请先提问',null,2))+'</pre></article>'}
+const opt=(v,title)=>'<option value="'+esc(v)+'">'+esc(title)+'</option>'
+const pretty=x=>'<pre>'+esc(JSON.stringify(x,null,2))+'</pre>'
+const state={draft:'待审核',approved:'待发布',live:'已发布',withdrawn:'已撤回',pending:'等待同步',done:'已同步',failed:'失败'}
+let report=[]
+async function managePage(focus=''){
+ const e=epoch,d=await api('manage');if(e!==epoch)return
+ const jobs=d.jobs.sort((a,b)=>b.at-a.at)
+ const docs=d.docs.sort((a,b)=>Number(b.id===focus)-Number(a.id===focus)||Number(a.status==='live')-Number(b.status==='live'))
+ const scopes=me.user.scopes.map(x=>{const [s,c]=x.split('/');return opt(x,me.shops[s]+' · '+me.cats[c])}).join('')
+ $('manage').innerHTML=`<div class="cols"><div><article class="pad">
+ <div class="row"><h2>政策版本</h2><em>${docs.length} 条</em><button onclick="managePage()">刷新</button>
+ <button id="pause">${d.paused?'恢复同步':'暂停同步'}</button></div>
+ <p class="muted">当前有 ${jobs.filter(j=>j.state!=='done').length} 项未同步。撤回会立即阻止引用，已撤回版本不能重新发布。</p>
+ <div class="row"><input id="find" placeholder="按编号、标题或正文筛选"><select id="mscope" style="width:auto">${opt('','全部范围')+scopes}</select></div><div id="versions"></div></article></div>
+ <div><article class="pad"><h2>导入新版本</h2><p class="muted">一份文件对应一个父条款。编号相同即换版，正文需包含全部例外。</p>
+ <form id="upload">
+ <label>授权范围<select name="scope">${scopes}</select></label>
+ <label>主题<select name="topic">${Object.entries(d.topics).map(([k,v])=>opt(k,v)).join('')}</select></label>
+ <label>编号后缀<input required name="code" value="03" pattern="[A-Z0-9]{2,12}"></label>
+ <label>条款标题<input name="title" required value="优惠叠加规则"></label>
+ <label>适用时间<select name="basis"><option value="bought">购买日</option><option value="received">签收日</option><option value="applied">申请日</option></select></label>
+ <label>生效日<input type="date" name="start" value="2026-12-13" required></label>
+ <label>商品规格<select name="size"><option value="">不限</option><option>大号</option><option>小号</option><option>标准装</option></select></label>
+ <label>标准问法（选填）<input name="faq" placeholder="优惠券可以叠加吗"></label>
+ <label>Markdown / PDF / Excel<input name="file" type="file" accept=".md,.pdf,.xlsx" required></label>
+ <button class="primary">解析并预览</button></form></article>
+ <article class="pad"><h3>同步任务</h3><div class="tasks">${jobs.map(j=>`<div class="entry"><b>${esc(j.id)}</b><p>${state[j.state]} · 尝试 ${j.attempts} 次 ${esc(j.error)}</p><button data-job="${esc(j.id)}">重试 / 补偿</button></div>`).join('')}</div></article></div></div>`
+ function draw(){
+  const filter=$('find').value.toLowerCase(),sc=$('mscope').value
+  $('versions').innerHTML=docs.filter(p=>(!sc||sc===p.shop+'/'+p.cat)&&(p.id+p.title+p.body).toLowerCase().includes(filter)).map(p=>{
+   const act={draft:['review','审核通过'],approved:['publish','发布'],live:['withdraw','撤回']}[p.status]
+   return `<div class="entry"><div class="row"><em>${state[p.status]}</em><b>${esc(p.title)}</b> ${esc(p.id)}
+   ${act?'<button class="'+(act[0]==='withdraw'?'danger':'')+'" data-op="'+act[0]+'" data-id="'+esc(p.id)+'">'+act[1]+'</button>':''}</div>
+   <p class="muted">${me.shops[p.shop]} · ${me.cats[p.cat]} · ${p.start} 至 ${p.end?p.end+' 前':'长期'} · ${esc(p.source)}</p>
+   <p>${esc(p.body)}</p><details ${focus===p.id?'open':''}><summary>父条款、${Object.keys(p.chunks).length} 个子片段与版本差异</summary>
+   ${pretty({父条款:p.id,问法:p.faq,片段:p.chunks,来源:p.parts||p.source,差异:p.diff})}</details></div>`
+  }).join('')||'无匹配条款'
+ }
+ $('find').oninput=$('mscope').onchange=draw;draw()
+ $('pause').onclick=async()=>{await api('sync/'+(d.paused?'resume':'pause'),{});managePage()}
+ $('manage').onclick=async ev=>{
+  const {id,op,job}=ev.target.dataset
+  if(job){await api('sync/'+encodeURIComponent(job),{});managePage()}
+  if(op&&confirm('确认'+ev.target.textContent+' '+id+'？')){await api(op+'/'+encodeURIComponent(id),{});managePage(id)}
+ }
+ $('upload').elements.topic.value='promo'
+ $('upload').onsubmit=async ev=>{
+  ev.preventDefault();const f=new FormData(ev.target),meta=Object.fromEntries(f)
+  ;[meta.shop,meta.cat]=meta.scope.split('/');delete meta.file;delete meta.scope
+  f.set('meta',JSON.stringify(meta));const p=await api('import',f)
+  await managePage(p.id);window.scrollTo(0,0)
+ }
+}
+function traceCard(t){
+ const names={faq:'标准问法 · BM25',lexical:'词法检索',dense:'稠密召回',sparse:'稀疏召回',fusion:'加权融合',rerank:'交叉重排',parents:'父条款',verified:'引用核验'}
+ return `<article class="pad"><div class="row"><em>${esc(t.route||({dense:'单路稠密',hybrid:'双路融合'})[t.mode])}</em><b>${esc(t.question)}</b> ${esc(t.order)}</div><p class="muted">${esc(t.reason||t.id)}</p>
+ <div class="metrics">${Object.entries(t.ms).map(([k,v])=>'<div>'+esc(k)+'<b>'+v+' ms</b></div>').join('')}</div>
+ <details><summary>授权过滤、适用条件及调用计数</summary>${pretty({条件:t.filters,表达式:t.filter_expr,调用:t.calls,稠密权重:t.weight})}</details>
+ ${Object.entries(names).map(([k,name])=>{
+ const x=t[k]
+ return '<details '+(x&&['fusion','rerank','parents'].includes(k)?'open':'')+'><summary>'+name+'　'+(x?x.length+' 项':'未执行')+'</summary>'+(x?x.map((r,i)=>'<div class="rank"><span>'+(i+1)+'</span>'+esc(Array.isArray(r)?r[0]:r)+'<b>'+esc(Array.isArray(r)?r[1]:'')+'</b></div>').join(''):'')+'</details>'
+ }).join('')}</article>`
+}
+async function labPage(){
+ const e=epoch,logs=await api('log');if(e!==epoch)return
+ $('lab').innerHTML=`<article class="pad"><div class="row"><input id="cq" style="flex:1;min-width:200px" value="${esc(last?.question||'这单拆封了还能退吗？')}"><select id="co" style="width:auto">${me.orders.map(o=>opt(o.id,o.id+' · '+o.item)).join('')}</select><button id="compare" class="primary">同题检索对照</button><button id="export">导出 JSON</button></div>
+ <p class="muted">对照实验跳过 FAQ 和生成，使用相同的过滤条件、候选预算和重排器。耗时包含诊断查询，分段不可直接相加。</p>
+ <div class="row"><select id="records" style="flex:1">${logs.map((t,i)=>opt(i,t.route+' / '+(t.order||'无订单')+' / '+t.question+' '+t.reason)).join('')}</select><button id="replay">回放原记录</button><button id="again">按当前政策重跑</button></div></article><div id="results"></div>`
+ const show=items=>{report=items;$('results').className=items.length===2?'dual':'';$('results').innerHTML=items.map(traceCard).join('')||'<p class="muted">暂无记录，请先提问。</p>'}
+ const current=()=>logs[Number($('records').value)]
+ $('replay').onclick=()=>{if(current()){show([current()]);$('cq').value=current().question;$('co').value=current().order||'A101'}}
+ $('again').onclick=async()=>{const r=current();if(!r)return;const {shop,cat}=r.filters;const a=await api('ask',{q:r.question,order:r.order,shop,cat,fresh:true,session:crypto.randomUUID()});show([a.trace])}
+ $('compare').onclick=async()=>{const b=$('compare');b.disabled=true;b.textContent='检索中…';try{const rs=await api('compare',{q:$('cq').value,order:$('co').value});if(epoch===e)show(rs)}finally{b.disabled=false;b.textContent='同题检索对照'}}
+ $('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='qinghe-trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+ if(last?.order)$('co').value=last.order
+ show(last?[last]:logs.slice(0,1))
+}
