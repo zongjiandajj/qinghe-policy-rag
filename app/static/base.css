@@ -516,3 +516,24 @@ hr {
 .replay-card { min-width: 0; }
 .replay-card h3 { margin: 0 0 10px; }
 #records { min-width: 0; }
+.window {
+  background: white;
+  border: 1px solid #d5e7df;
+  border-radius: 10px;
+  font-size: 13px;
+  margin: 10px 0;
+  padding: 11px 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.window div { display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:space-between; }
+.window b { color:#186747; }
+.window.late b { color: #ae430e; }
+.window.late { border-color: #ebd2bd; }
+.window ol { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:10px 0; padding:0; list-style:none; }
+.window li, .window span { color:#5c7066; font-size:12px; }
+.window time { display:block; color:#233d33; white-space:nowrap; font-weight:600; font-size:13px; }
+@media(max-width:1150px){
+  .window ol { grid-template-columns:1fr; gap:4px; }
+  .window li { display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+}

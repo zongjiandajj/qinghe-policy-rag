@@ -753,3 +753,70 @@ def test_redis_unavailable_rejects_identity_without_local_fallback(client):
         client.post("/api/login/ops"),
     ):
         assert r.status_code == 503 and "private-endpoint" not in r.text
+
+
+@pytest.mark.parametrize(
+    ("code", "days", "elapsed", "deadline", "remaining", "policy"),
+    [
+        ("A101", 7, 3, "2026-12-24", 4, "A-WEAR-01-v2"),
+        ("A090", 30, 22, "2026-12-28", 8, "A-WEAR-01-v1"),
+        ("A104", 7, 10, "2026-12-17", -3, "A-WEAR-01-v2"),
+        ("B201", 7, 3, "2026-12-24", 4, "B-WEAR-01-v1"),
+    ],
+)
+def test_window_is_rebuilt_for_the_selected_order_and_policy(
+    client, code, days, elapsed, deadline, remaining, policy
+):
+    q = "拆封后可以退货吗"
+    answer = ask(client, q, code)
+    window = answer["return_window"]
+    assert window == dict(
+        policy=policy,
+        received=engine.ORDERS[code]["received"],
+        as_of=engine.TODAY,
+        days=days,
+        deadline=deadline,
+        elapsed=elapsed,
+        remaining=remaining,
+    )
+    assert answer["trace"]["return_window"] == window
+    cached = ask(client, q, code)
+    assert cached["route"] == "缓存" and cached["return_window"] == window
+    assert ("已超过" in cached["text"]) == (remaining < 0)
+    if code == "B201":
+        assert "不支持" in cached["text"]
+    assert "return_window" not in ask(client, "退货运费谁承担", code)
+
+
+def test_window_boundary_and_withdrawal(client, monkeypatch):
+    monkeypatch.setattr(engine, "TODAY", "2026-12-24")
+    answer = ask(client)
+    assert answer["return_window"]["remaining"] == 0 and "可申请" in answer["text"]
+    monkeypatch.setattr(engine, "TODAY", "2026-12-25")
+    late = ask(client)
+    assert late["return_window"]["remaining"] == -1 and "已超过" in late["text"]
+    client.post("/api/withdraw/A-WEAR-01-v2").raise_for_status()
+    blocked = ask(client)
+    assert blocked["route"] == "人工" and "return_window" not in blocked
+    assert "return_window" not in blocked["trace"]
+
+
+@pytest.mark.parametrize(
+    "state", ["只穿了一天", "已经洗了", "剪掉吊牌了", "下过水了", "衣服穿出门了"]
+)
+def test_used_clothing_never_receives_a_positive_promise(client, state):
+    answer = ask(client, state + "，拆封还能退货吗")
+    assert answer["route"] == "人工" and "return_window" not in answer
+    assert "可申请" not in answer["text"]
+    assert ask(client, "这单能退吗")["route"] == "追问"
+    follow = ask(client, state)
+    assert follow["route"] == "人工" and follow["reason"] == "商品状态待核实"
+
+
+@pytest.mark.parametrize(
+    "state",
+    ["吊牌没有剪掉", "没有洗过", "没有穿过", "还没下过水", "吊牌未剪，没穿也没洗"],
+)
+def test_explicit_negation_does_not_mean_used(client, state):
+    result = ask(client, state + "，拆封了能退吗")
+    assert "可申请" in result["text"] and result["refs"]

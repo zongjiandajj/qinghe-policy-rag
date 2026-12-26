@@ -24,6 +24,13 @@ with sync_playwright() as pw:
 
     send("这单拆封了还能退吗？", "订单号")
     send("A101", "吊牌")
+    window = page.locator(".bubble").last.locator(".window")
+    assert "距截止 4 天" in window.inner_text()
+    assert window.locator("time").all_text_contents() == [
+        "2026-12-17",
+        "2026-12-20",
+        "2026-12-24",
+    ]
     page.locator(".ref").last.click()
     page.wait_for_selector("#source mark")
     page.screenshot(path=out / "desk.png", full_page=True)
@@ -55,5 +62,13 @@ with sync_playwright() as pw:
     send("退货运费谁承担", "买家")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.screenshot(path=out / "mobile.png", full_page=True)
+    page.select_option("#order", "A104")
+    send("拆封了能退吗", "已超期 3 天")
+    assert page.locator(".bubble").last.locator(".window.late").count() == 1
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.screenshot(path=out / "window-mobile.png", full_page=True)
+    page.select_option("#order", "A101")
+    send("没洗过，但穿了一天，拆封的能退吗", "商品状态待核实")
+    assert not page.locator(".bubble").last.locator(".window").count()
     assert not errors, errors
     b.close()

@@ -145,6 +145,17 @@ function bubble(html, mine = false) {
   );
   $("feed").scrollTop = $("feed").scrollHeight;
 }
+function returnWindow(w) {
+  if (!w) return "";
+  const status = w.remaining === 0 ? "今天截止" :
+    w.remaining < 0 ? `已超期 ${-w.remaining} 天` : `距截止 ${w.remaining} 天`;
+  return `<section class="window${w.remaining < 0 ? " late" : ""}" aria-label="退货期限核算">
+    <div><strong>退货期限 · ${esc(w.days)} 天</strong><b>${esc(status)}</b></div>
+    <ol>${[["订单签收",w.received],["模拟今日",w.as_of],["截止日（含）",w.deadline]]
+      .map(([title,day]) => `<li>${title}<time>${esc(day)}</time></li>`).join("")}</ol>
+    <span>仅核算时间，商品状态仍须符合下方条款。</span>
+  </section>`;
+}
 async function send(q) {
   if (!q.trim() || $("send").disabled) return;
   const e = epoch;
@@ -174,6 +185,7 @@ async function send(q) {
         esc(r.text) +
         "</p>" +
         esc(r.reason) +
+        returnWindow(r.return_window) +
         r.refs
           .map(
             (p) =>

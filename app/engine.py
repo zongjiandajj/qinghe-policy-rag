@@ -3,7 +3,7 @@ import os
 import re
 import time
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -88,19 +88,47 @@ def topics(q):
     return found
 
 
+# Keep each negation tied to its verb. “没洗过，但穿了一天” still needs review.
+NOT_USED = re.compile(
+    r"(?:还没(?:有)?|没(?:有)?|未|从未|尚未)(?:穿洗|穿过?|洗过?|下过?水|剪(?:掉|过)?(?:吊牌|标)?)"
+)
+USED = re.compile(
+    r"穿(?:过|了|出门|上了|洗过)|洗(?:过|了)|已穿洗|下过?水|"
+    r"吊牌[^，,。！？?\s]{0,4}(?:掉|剪|丢|不在|没了|损坏)|剪标|剪.{0,2}吊牌"
+)
+
+
+def used_item(q):
+    return bool(USED.search(NOT_USED.sub(" ", q)))
+
+
+def return_window(order, policy):
+    """The demo counts calendar days from receipt, including the last day."""
+    received = date.fromisoformat(order["received"])
+    today = date.fromisoformat(order["applied"])
+    deadline = received + timedelta(days=policy["days"])
+    return dict(
+        policy=policy["id"],
+        received=received.isoformat(),
+        as_of=today.isoformat(),
+        deadline=deadline.isoformat(),
+        days=policy["days"],
+        elapsed=(today - received).days,
+        remaining=(deadline - today).days,
+    )
+
+
 def action(q, o, parents):
     reply = []
     for p in parents:
         if p["topic"] != "return":
             reply.append(p["body"])
             continue
-        elapsed = (date.fromisoformat(TODAY) - date.fromisoformat(o["received"])).days
-        if elapsed > p["days"]:
+        window = return_window(o, p)
+        elapsed = window["elapsed"]
+        if window["remaining"] < 0:
             s = "已超过无理由退货期限。"
-        elif re.search(
-            r"洗过|穿过|已穿洗|吊牌.{0,4}(掉|剪|丢|不在|没了|损坏)|剪标|剪.{0,2}吊牌|已下水",
-            re.sub("没穿过|没洗过|未穿过|未洗过", "", q),
-        ):
+        elif used_item(q):
             return None
         elif packaging_states(q) == {"closed"}:
             s = "未拆封且满足条款条件，可申请退货。"
@@ -194,7 +222,12 @@ def ask(u, a, *, login_scope="offline", replaying=False):
     oid = "" if multiple else (typed[0] if typed else a.order)
     # Keep the intent for a new order but never carry over the old item's state.
     switched = bool(prev.get("order") and oid and oid != prev["order"])
-    follow = followup(q)
+    follow = followup(q) or (
+        len(q) <= 24
+        and "return" in topics(prev.get("q", ""))
+        and used_item(q)
+        and not topics(q)
+    )
     if follow and prev and (oid or prev["shop"] == a.shop and prev["cat"] == a.cat):
         prior = prev["q"]
         if switched:
@@ -277,6 +310,10 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             order=oid,
             id=t["id"],
         )
+        if route in {"RAG", "缓存"}:
+            policy = next((p for p in refs if p["topic"] == "return"), None)
+            if policy:
+                r["return_window"] = t["return_window"] = return_window(o, policy)
         if route == "人工":
             r["handoff"] = dict(
                 known=t["filters"], candidates=[p["id"] for p in refs], check=why
@@ -331,7 +368,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
     if (
         "return" in wants
         and not states
-        and not re.search("穿过|洗过|吊牌|无理由|包装", q)
+        and not used_item(q)
+        and not re.search("吊牌|无理由|包装", q)
         and len(wants) == 1
     ):
         return done("追问", "请确认是否已拆封、穿洗或剪掉吊牌。")
