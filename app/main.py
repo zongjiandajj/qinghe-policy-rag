@@ -1,4 +1,7 @@
-import os,secrets
+import os,secrets,threading
+from fastapi import UploadFile, Form
+from pydantic import ValidationError
+from . import govern
 from contextlib import asynccontextmanager
 from fastapi import FastAPI,Depends,Header
 from fastapi.staticfiles import StaticFiles
@@ -8,7 +11,14 @@ from .data import USERS,SHOPS,CATS,ORDERS,TODAY
 @asynccontextmanager
 async def lifespan(app):
     db.init()
-    yield
+    stop=threading.Event()
+    if os.getenv('QH_WORKER','1')=='1':
+        th=threading.Thread(target=govern.worker,args=(stop,),daemon=True)
+        th.start()
+    try:yield
+    finally:
+        stop.set()
+        if os.getenv('QH_WORKER','1')=='1':th.join(10)
 
 app=FastAPI(title='青禾 · 政策问答',lifespan=lifespan)
 
@@ -24,7 +34,7 @@ def admin(u=Depends(user)):
 def health():
     with db.engine.connect() as c:c.execute(db.sa.text('SELECT 1'))
     if db.cache.redis:db.cache.redis.ping()
-    return dict(sql=db.engine.name,cache='Redis' if db.cache.redis else '内存',search=os.getenv('QH_MODE','BM25'),generation='原文提取')
+    return dict(sql=db.engine.name,cache='Redis' if db.cache.redis else '内存',search=os.getenv('QH_MODE','BM25'),generation=os.getenv('QH_MODEL','deepseek-v4.1-flash') if os.getenv('QH_API_KEY') or os.getenv('QH_ENDPOINT') else '离线原文提取')
 
 @app.post('/api/login/{key}')
 def login(key:str):
@@ -42,15 +52,43 @@ def source(key:str,u=Depends(user)):
     return p
 @app.get('/api/manage')
 def manage(u=Depends(admin)):
-    return dict(docs=[p for p in db.rows(db.policies) if db.allowed(u,p)])
-@app.post('/api/withdraw/{key}')
-def withdraw(key:str,u=Depends(admin)):
-    with db.engine.begin() as c:
-        p=db.get(c,db.policies,key,True)
-        db.require(db.allowed(u,p) and p['status']=='live')
-        p.update(status='withdrawn')
-        db.update(c,db.policies,key,p)
-        db.job(c,p)
-    return {'status':'withdrawn'}
+    docs=[p for p in db.rows(db.policies) if db.allowed(u,p)]
+    keys={p['id'] for p in docs}
+    return dict(docs=[govern.display(p,docs) for p in docs],jobs=[j for j in db.rows(db.jobs) if j['target'] in keys],paused=govern.paused.is_set(),topics=govern.TOPICS)
+@app.post('/api/import')
+def upload(file:UploadFile,meta:str=Form(),u=Depends(admin)):
+    try:f=govern.Form.model_validate_json(meta)
+    except ValidationError:raise db.HTTPException(422,'检查编号、日期、主题和标题')
+    return govern.preview(f,file.filename,file.file.read(3000001),u)
+@app.post('/api/sync/{op}')
+def control(op:str,u=Depends(admin)):
+    if op=='pause':govern.paused.set()
+    elif op=='resume':govern.paused.clear()
+    else:
+        with db.engine.connect() as c:
+            j=db.get(c,db.jobs,op)
+            db.require(j and db.allowed(u,db.get(c,db.policies,j['target'])))
+        return govern.process(op,True)
+    return {'paused':govern.paused.is_set()}
+@app.post('/api/compare')
+def compare(a:engine.Ask,u=Depends(admin)):
+    from .eval import compare
+    db.require(os.getenv('QH_MODE')=='BGE-M3','当前为词法模式，请先启用 BGE-M3',409)
+    return [compare(u,a.q,a.order,m,float(os.getenv('QH_WEIGHT','.6'))) for m in ('dense','hybrid')]
+
+@app.get('/api/log')
+def history(u=Depends(admin)):
+    out=[]
+    for row in sorted(db.rows(db.audit),key=lambda x:-x['ts']):
+        t=row.get('trace')
+        if t and row['user']==u['id'] and db.allowed(u,t['filters']):
+            out.append(t)
+        if len(out)==25:break
+    return out
+
+@app.post('/api/{op}/{key}')
+def change(op:str,key:str,u=Depends(admin)):
+    db.require(op in ('review','publish','withdraw'),'未知操作',404)
+    return govern.change(key,op,u)
 
 app.mount('/',StaticFiles(directory='app/static',html=True))

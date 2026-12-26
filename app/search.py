@@ -1,4 +1,4 @@
-import re,logging
+import re,logging,os
 import jieba
 from rank_bm25 import BM25Okapi
 jieba.setLogLevel(logging.ERROR)
@@ -11,7 +11,12 @@ def bm25(q,pairs):
     scores=BM25Okapi([tokens(x) for _,x in pairs]).get_scores(tokens(q))
     return sorted([[k,round(float(s),5)] for (k,_),s in zip(pairs,scores)],key=lambda x:-x[1])
 def faq(q,docs,t):
-    pairs=[(p['id'],p['faq']) for p in docs if p['faq']]
+    from .store import cache
+    pairs=[]
+    for p in docs:
+        if not p['faq']:continue
+        candidate=cache.read('faq:'+p['id'])
+        pairs.append((p['id'],candidate if candidate==p['faq'] else p['faq']))
     t['faq']=bm25(q,pairs)
     # Conservative equality check retains numerals, entities, size and negation.
     return [k for k,_ in t['faq'][:5] if norm(q)==norm(dict(pairs)[k])]
@@ -19,6 +24,9 @@ def chunks(p):
     lines=re.findall(r'[^。！？\n]+[。！？]?[^\S\n]*',p['body'])
     return {p['id']+'#'+str(i+1):p['title']+' '+line[j:j+180] for i,(line,j) in enumerate((s,j) for s in lines for j in range(0,len(s),180))}
 def retrieve(q,docs,t,mode='hybrid',weight=.6):
+    if os.getenv('QH_MODE')=='BGE-M3':
+        from .vector import rank
+        return rank(q,docs,t,mode,weight)
     pairs=[(k,v) for p in docs for k,v in chunks(p).items()]
     t['lexical']=bm25(q,pairs)
     return t['lexical']
