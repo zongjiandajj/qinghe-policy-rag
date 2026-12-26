@@ -1,0 +1,38 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import os
+out=Path(os.getenv('QH_SCREEN','docs/screens'))
+out.mkdir(exist_ok=True,parents=True)
+with sync_playwright() as pw:
+    b=pw.chromium.launch(channel='chrome',headless=True)
+    page=b.new_page(viewport={'width':1400,'height':940})
+    page.set_default_timeout(35000)
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto('http://127.0.0.1:18762')
+    page.wait_for_selector('#scope option',state='attached')
+    def send(q,expected):
+        page.fill('#q',q)
+        page.click('#send')
+        page.wait_for_selector('#send:enabled')
+        actual=page.locator('.bubble').last.inner_text()
+        print(actual,flush=True)
+        assert expected in actual,actual
+    send('这单拆封了还能退吗？','订单号')
+    send('A101','吊牌')
+    page.locator('.ref').last.click()
+    page.wait_for_selector('#source mark')
+    page.screenshot(path=out/'desk.png',full_page=True)
+    page.select_option('#scope','B/wear')
+    page.select_option('#order','B201')
+    send('这单拆封了还能退吗？','不支持')
+    page.select_option('#role','one')
+    page.wait_for_function("document.querySelectorAll('#scope option').length===1")
+    assert page.locator('nav button:visible').count()==1
+    page.set_viewport_size({'width':390,'height':844})
+    page.select_option('#order','A101')
+    send('退货运费谁承担','买家')
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.screenshot(path=out/'mobile.png',full_page=True)
+    assert not errors,errors
+    b.close()

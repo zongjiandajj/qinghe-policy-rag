@@ -1,0 +1,12 @@
+fastapi>=0.115,<0.130
+uvicorn>=0.30,<0.41
+SQLAlchemy>=2.0,<2.1
+pymysql[rsa]>=1.1,<2
+redis>=5,<7
+jieba==0.42.1
+setuptools<81
+rank-bm25==0.2.2
+pypdf>=5,<7
+openpyxl>=3.1,<4
+python-multipart>=0.0.20
+httpx>=0.28,<0.29

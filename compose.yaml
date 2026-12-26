@@ -1,0 +1,60 @@
+name: qinghe-policy-rag
+services:
+  mysql:
+    image: mysql:8.0.43
+    environment:
+      MYSQL_DATABASE: policy
+      MYSQL_USER: policy
+      MYSQL_PASSWORD: ${QH_PASSWORD:?run scripts/setup.sh}
+      MYSQL_ROOT_PASSWORD: ${QH_ROOT:?run scripts/setup.sh}
+    ports: ["127.0.0.1:23706:3306"]
+    volumes: [db:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7.2
+    ports: ["127.0.0.1:23709:6379"]
+    volumes: [cache:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+  minio:
+    image: quay.io/minio/minio:RELEASE.2025-06-13T11-33-47Z
+    command: ["server","/data"]
+    environment:
+      MINIO_ROOT_USER: qinghe
+      MINIO_ROOT_PASSWORD: ${QH_PASSWORD}
+    volumes: [objects:/data]
+  milvus:
+    depends_on: [minio]
+    image: ${QH_IMAGE:-milvusdb/milvus:v2.6.6}
+    command: ["milvus","run","standalone"]
+    environment:
+      DEPLOY_MODE: STANDALONE
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      ETCD_CONFIG_PATH: /milvus/configs/qh-etcd.yaml
+      MINIO_ADDRESS: minio:9000
+      MINIO_ACCESS_KEY_ID: qinghe
+      MINIO_SECRET_ACCESS_KEY: ${QH_PASSWORD}
+      MQ_TYPE: woodpecker
+      LOG_LEVEL: warn
+    ports: ["127.0.0.1:23730:19530"]
+    volumes:
+      - vectors:/var/lib/milvus
+      - ./etcd.yaml:/milvus/configs/qh-etcd.yaml:ro
+    healthcheck:
+      test: ["CMD","curl","-f","http://localhost:9091/healthz"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+volumes:
+  db:
+  cache:
+  vectors:
+  objects:
