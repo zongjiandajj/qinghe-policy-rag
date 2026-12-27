@@ -103,6 +103,7 @@ def login(key: str):
         shops=SHOPS,
         cats=CATS,
         today=TODAY,
+        topics=govern.TOPICS,
         mode=runtime_mode(),
     )
 
@@ -119,6 +120,13 @@ def source(key: str, u=Depends(user)):
         p = db.get(c, db.policies, key)
     db.require(db.allowed(u, p) and p["status"] == "live", "条款不可用", 404)
     return p
+
+
+@app.get("/api/order-policies")
+def order_policies(left: str, right: str, topic: str, u=Depends(user)):
+    from .order_policies import compare as lookup
+
+    return lookup(u, left, right, topic)
 
 
 @app.get("/api/manage")

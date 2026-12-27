@@ -56,6 +56,10 @@ with TestClient(app) as c:
     assert mode["sql"] == "mysql" and mode["cache"] == "Redis"
     c.headers["authorization"] = c.post("/api/login/ops").json()["token"]
 
+    policies = c.get("/api/order-policies?left=A090&right=A104&topic=return").raise_for_status().json()
+    assert policies["comparison"] == "different"
+    assert [side["return_window"]["remaining"] for side in policies["sides"]] == [8,-3]
+
     def ask():
         return c.post("/api/ask", json={"order": "A101", "q": "退货运费谁承担"}).raise_for_status().json()
 

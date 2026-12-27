@@ -63,6 +63,7 @@
             <label>授权店铺与类目<select id="scope"></select></label
             ><label>关联订单<select id="order"></select></label>
             <div id="detail"></div>
+            <button id="policy-pair" disabled>对照两笔订单的政策</button>
           </div>
         </article>
         <article>
@@ -77,6 +78,20 @@
       所有店铺、订单和政策均为虚构 · 业务日期 2026-12-20 · 仅供本地演示
     </footer>
   </main>
+  <dialog id="policy-dialog" aria-labelledby="pair-heading">
+    <div class="top"><b id="pair-heading">订单政策对照</b>
+      <button id="pair-close" aria-label="关闭对照">关闭</button></div>
+    <div class="pad">
+      <div class="pair-filter">
+        <label>订单一<select id="pair-left"></select></label>
+        <label>订单二<select id="pair-right"></select></label>
+        <label>政策主题<select id="pair-topic"></select></label>
+        <button class="primary" id="pair-update">重新核对</button>
+      </div>
+      <div id="pair-result" aria-live="polite"></div>
+      <p class="muted">按当前生效条款分别核对，不改动接待订单和对话。标色仅表示原文差异，实际办理仍需核实商品状态。</p>
+    </div>
+  </dialog>
   <div id="notice" hidden></div>
   <script src="/desk.js"></script>
   <script src="/admin.js"></script>

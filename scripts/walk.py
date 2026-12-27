@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 out = Path(os.getenv("QH_SCREEN", "docs/screens"))
 out.mkdir(exist_ok=True, parents=True)
@@ -34,6 +34,24 @@ with sync_playwright() as pw:
     page.locator(".ref").last.click()
     page.wait_for_selector("#source mark")
     page.screenshot(path=out / "desk.png", full_page=True)
+    page.click("#policy-pair")
+    page.select_option("#pair-left", "A090")
+    page.select_option("#pair-right", "A104")
+    expect(page.locator("#pair-result .window b")).to_have_text(
+        ["距截止 8 天", "已超期 3 天"]
+    )
+    expect(page.locator("#pair-result mark")).to_have_text(["30", "7"])
+    expect(page.locator("#pair-result mark").first).to_have_css("display", "inline")
+    page.screenshot(path=out / "order-policies.png")
+    page.select_option("#pair-left", "A104")
+    expect(page.locator("#pair-result")).to_contain_text("不同的订单")
+    assert not page.locator("#pair-result .pair-grid").count()
+    page.select_option("#pair-left", "A101")
+    page.select_option("#pair-right", "B201")
+    page.select_option("#pair-topic", "freight")
+    expect(page.locator("#pair-result")).to_contain_text("首重运费")
+    page.keyboard.press("Escape")
+    assert page.input_value("#order") == "A101"
     if "BGE-M3" in page.inner_text("#mode"):
         page.click("text=检索与评测")
         page.click("#compare")
@@ -67,6 +85,15 @@ with sync_playwright() as pw:
     assert page.locator(".bubble").last.locator(".window.late").count() == 1
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.screenshot(path=out / "window-mobile.png", full_page=True)
+    page.click("#policy-pair")
+    assert "B201" not in page.inner_text("#pair-left")
+    page.select_option("#pair-right", "A103")
+    page.select_option("#pair-topic", "product")
+    expect(page.locator("#pair-result")).to_contain_text("96 厘米")
+    assert page.locator("#policy-dialog").evaluate("el=>el.scrollWidth<=el.clientWidth")
+    page.screenshot(path=out / "order-policies-mobile.png")
+    page.click("#pair-close")
+    expect(page.locator("#pair-result")).to_be_empty()
     page.select_option("#order", "A101")
     send("没洗过，但穿了一天，拆封的能退吗", "商品状态待核实")
     assert not page.locator(".bubble").last.locator(".window").count()

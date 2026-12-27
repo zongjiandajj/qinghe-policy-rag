@@ -41,6 +41,8 @@ function reset() {
   $("send").textContent = "发送 ↑";
 }
 async function login() {
+  if ($("policy-dialog").open) $("policy-dialog").close();
+  $("policy-pair").disabled = true;
   reset();
   const e = epoch;
   report = [];
@@ -51,6 +53,7 @@ async function login() {
   const data = await api("login/" + $("role").value, {});
   if (e !== epoch) return;
   me = data;
+  $("policy-pair").disabled = me.orders.length < 2;
   $("send").disabled = false;
   document
     .querySelectorAll("nav button")
@@ -251,3 +254,71 @@ function clearSelection() {
 $("scope").onchange = () => { clearSelection(); orders(); };
 $("order").onchange = () => { clearSelection(); detail(); };
 window.addEventListener("DOMContentLoaded", login);
+
+let pairRequest = 0;
+const pairDialog = $("policy-dialog");
+const pairLabels = {
+  same_policy: "适用同一条款，分别核对订单日期",
+  same_text: "条款编号不同，正文相同",
+  different: "两笔订单适用的正文不同",
+  incomplete: "有条款需要人工核实，暂不比较正文",
+};
+function pairSide(side) {
+  const o = side.order;
+  const heading = `<h3>${esc(o.id)} · ${esc(me.shops[o.shop])}</h3>
+    <div class="muted">${esc(o.item)} · ${esc(o.size)}</div>`;
+  if (side.state !== "ok") {
+    const reason = {missing:"缺少适用条款", conflict:"同时匹配多个条款", blocked:"文档内容需复核"};
+    return `<article>${heading}<p class="pair-alert">${reason[side.state]}，请转交专员。</p></article>`;
+  }
+  const p = side.policy;
+  const basis = {bought:"购买日",received:"签收日",applied:"申请日"}[p.basis];
+  return `<article>${heading}
+    <div class="pair-meta">依据${basis}　${esc(side.basis_date)}</div>
+    <em>${esc(p.id)}</em>　<b>${esc(p.title)}</b>
+    <p class="pair-body">${side.parts.map(part => part.changed ?
+      "<mark>" + esc(part.text) + "</mark>" : esc(part.text)).join("")}</p>
+    ${returnWindow(side.return_window)}
+    <small>生效于 ${esc(p.start)}${p.end ? " · " + esc(p.end) + " 起失效" : ""}</small>
+    <small>${esc(p.source)}</small>
+  </article>`;
+}
+async function loadPair() {
+  const ticket = ++pairRequest;
+  const target = $("pair-result");
+  const left = $("pair-left").value, right = $("pair-right").value;
+  if (left === right) {
+    target.textContent = "请选择两笔不同的订单。";
+    return;
+  }
+  target.textContent = "正在核对条款…";
+  try {
+    const query = new URLSearchParams({left,right,topic:$("pair-topic").value});
+    const result = await api("order-policies?" + query);
+    if (ticket !== pairRequest || !pairDialog.open) return;
+    target.innerHTML = `<p><b>${esc(result.title)}　·　${pairLabels[result.comparison]}</b></p>
+      <div class="pair-grid">${result.sides.map(pairSide).join("")}</div>`;
+  } catch (error) {
+    if (ticket === pairRequest) target.textContent = error.message;
+  }
+}
+$("policy-pair").onclick = () => {
+  const list = me.orders.map(o => `<option value="${esc(o.id)}">${esc(o.id)} · ${esc(me.shops[o.shop])} · ${esc(o.size)}</option>`).join("");
+  $("pair-left").innerHTML = $("pair-right").innerHTML = list;
+  const current = me.orders.find(o => o.id === $("order").value) || me.orders[0];
+  $("pair-left").value = current.id;
+  const other = me.orders.filter(o => o.id !== current.id);
+  $("pair-right").value = (other.find(o => o.cat === current.cat) || other[0]).id;
+  $("pair-topic").innerHTML = Object.entries(me.topics).map(([key,label]) =>
+    `<option value="${esc(key)}">${esc(label)}</option>`).join("");
+  pairDialog.showModal();
+  loadPair();
+};
+for (const key of ["left","right","topic"]) $("pair-" + key).onchange = loadPair;
+$("pair-update").onclick = loadPair;
+$("pair-close").onclick = () => pairDialog.close();
+pairDialog.onclose = () => {
+  if (pairDialog.open) return;
+  pairRequest++;
+  for (const key of ["left","right","topic","result"]) $("pair-" + key).replaceChildren();
+};

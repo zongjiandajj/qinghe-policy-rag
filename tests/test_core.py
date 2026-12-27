@@ -820,3 +820,106 @@ def test_used_clothing_never_receives_a_positive_promise(client, state):
 def test_explicit_negation_does_not_mean_used(client, state):
     result = ask(client, state + "，拆封了能退吗")
     assert "可申请" in result["text"] and result["refs"]
+
+
+def pair(c, left="A090", right="A104", topic="return"):
+    return c.get(
+        "/api/order-policies", params={"left": left, "right": right, "topic": topic}
+    )
+
+
+def test_policy_comparison_has_independent_windows_and_no_dialog_side_effects(
+    client, monkeypatch
+):
+    ask(client)
+    cache = dict(db.cache.local)
+    logs = client.get("/api/log").json()
+
+    def forbidden(*args):
+        pytest.fail("条款对照不应进行在线核验或向量检索")
+
+    monkeypatch.setattr(engine, "generate", forbidden)
+    monkeypatch.setattr(search, "retrieve", forbidden)
+    result = pair(client).raise_for_status().json()
+    assert result["comparison"] == "different"
+    old, new = result["sides"]
+    assert old["return_window"]["remaining"] == 8
+    assert new["return_window"]["remaining"] == -3
+    assert old["policy"]["version"] == 1 and new["policy"]["version"] == 2
+    assert old["basis_date"] == "2026-11-28"
+    for side in (old, new):
+        assert "refund" not in side["order"] and "shipping" not in side["order"]
+        assert "".join(t["text"] for t in side["parts"]) == side["policy"]["body"]
+        assert any(t["changed"] for t in side["parts"])
+    assert db.cache.local == cache
+    assert client.get("/api/log").json() == logs
+
+
+def test_compare_visibility_and_scope(client):
+    login(client, "one")
+    for other in ("B201", "A102", "X000"):
+        assert pair(client, "A101", other).status_code == 403
+        assert pair(client, other, "A101").status_code == 403
+    assert pair(client, "A101", "A101").status_code == 422
+    assert pair(client, topic="tracking").status_code == 422
+    client.headers.pop("authorization")
+    assert pair(client).status_code == 401
+
+
+def test_compare_topic_version_size_and_same_text(client):
+    assert pair(client, "A101", "A104").json()["comparison"] == "same_policy"
+    assert pair(client, "A101", "B201", "invoice").json()["comparison"] == "same_text"
+    result = pair(client, "A101", "A103", "product").json()
+    assert result["comparison"] == "different"
+    big, small = result["sides"]
+    assert "112" in big["policy"]["body"] and "96" in small["policy"]["body"]
+    assert big["basis_date"] == big["order"]["bought"]
+    assert not any("return_window" in side for side in (big, small))
+
+
+def test_compare_never_picks_one_of_conflicting_or_withdrawn_policies(client):
+    key = upload(client, code="99").json()["id"]
+    publish(client, key)
+    result = pair(client, "A101", "A090", "promo").json()
+    assert result["comparison"] == "incomplete"
+    left, right = result["sides"]
+    assert left["state"] == "conflict" and "policy" not in left
+    assert right["state"] == "ok"
+    client.post("/api/withdraw/A-WEAR-01-v2").raise_for_status()
+    result = pair(client).json()
+    assert result["comparison"] == "incomplete"
+    late = result["sides"][1]
+    assert (
+        late["state"] == "missing"
+        and "return_window" not in late
+        and "policy" not in late
+    )
+
+
+def test_comparison_rechecks_when_policy_or_access_changes(client, monkeypatch):
+    original = db.rows
+    reads = []
+
+    def racing_rows(table, *args):
+        found = original(table, *args)
+        if table is db.policies and not args:
+            reads.append(1)
+            if len(reads) > 1:
+                return [p for p in found if p["id"] != "A-WEAR-01-v1"]
+        return found
+
+    with monkeypatch.context() as m:
+        m.setattr(db, "rows", racing_rows)
+        response = pair(client)
+        assert response.status_code == 409 and "30 天" not in response.text
+    identity = db.identity
+
+    def blocked(key):
+        u = identity(key)
+        if len(reads) > 2:
+            u["scopes"] = []
+        return u
+
+    monkeypatch.setattr(db, "identity", blocked)
+    monkeypatch.setattr(db, "rows", racing_rows)
+    assert pair(client).status_code == 403

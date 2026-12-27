@@ -9,7 +9,7 @@
 | 步骤 | 真实输入和输出 | 源码 |
 |---|---|---|
 | 登录和鉴权 | 运营演示身份 ops。服务端把登录令牌解析成用户 ID，再从 permissions 查询四个店铺与类目组合 | [main.py:43](../app/main.py#L43)、[store.py:87](../app/store.py#L87) |
-| 第一轮 | POST /api/ask，q 为“这单拆封了还能退吗？”，未选订单。Pydantic 默认店铺 A、类目 wear，识别退货主题 | [main.py:111](../app/main.py#L111)、[engine.py:37](../app/engine.py#L37)、[engine.py:201](../app/engine.py#L201) |
+| 第一轮 | POST /api/ask，q 为“这单拆封了还能退吗？”，未选订单。Pydantic 默认店铺 A、类目 wear，识别退货主题 | [main.py:112](../app/main.py#L112)、[engine.py:37](../app/engine.py#L37)、[engine.py:201](../app/engine.py#L201) |
 | 追问 | 当前 Redis 按身份、权限、本次登录及会话摘要保存问题。订单为空，返回“请提供订单号，我来核对店铺、商品和签收时间。”，审计 ID 为 3091a4c2eafb，向量、重排、生成模型均调用 0 次 | [engine.py:215](../app/engine.py#L215)、[engine.py:265](../app/engine.py#L265)、[engine.py:349](../app/engine.py#L349) |
 | 第二轮 | 相同会话只发送 A101。通过服务端订单检查，恢复原问句，输入变成原问题加已核验订单，审计 ID 为 94392df3cc01 | [orders.py:9](../app/orders.py#L9)、[engine.py:231](../app/engine.py#L231) |
 
@@ -42,7 +42,7 @@ MySQL 的 policies 表中，A-WEAR-01-v2 为 live，days=7，allow=true。outbox
 
 > 签收后 7 天内支持无理由退货。仅拆外包装可以退，吊牌须完整，商品须未穿洗。
 
-[engine.py:121](../app/engine.py#L121) 算出 3 天，保留尚需确认的条件。[engine.py:145](../app/engine.py#L145) 在本次离线模式下返回结构化结论和引用，语言模型调用 0 次。[engine.py:273](../app/engine.py#L273) 再查身份和 SQL 版本摘要，将 verified 限定为 A-WEAR-01-v2，写缓存，并在 [engine.py:326](../app/engine.py#L326) 写 audit。脚本对比了 audit.trace 和响应 trace，点击[来源接口](../app/main.py#L117)得到的条款也和 MySQL 记录完全一致。
+[engine.py:121](../app/engine.py#L121) 算出 3 天，保留尚需确认的条件。[engine.py:145](../app/engine.py#L145) 在本次离线模式下返回结构化结论和引用，语言模型调用 0 次。[engine.py:273](../app/engine.py#L273) 再查身份和 SQL 版本摘要，将 verified 限定为 A-WEAR-01-v2，写缓存，并在 [engine.py:326](../app/engine.py#L326) 写 audit。脚本对比了 audit.trace 和响应 trace，点击[来源接口](../app/main.py#L118)得到的条款也和 MySQL 记录完全一致。
 
 > 已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。
 
