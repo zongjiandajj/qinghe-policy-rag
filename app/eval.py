@@ -64,21 +64,28 @@ def compare(u, q, oid, mode, weight=0.6):
     db.require(db.allowed(u, ORDERS.get(oid)))
     o = dict(ORDERS[oid], applied=TODAY)
     docs = db.snapshot(u, o)
+    t = rank_snapshot(q, o, docs, mode, weight)
+    db.require(
+        docs == db.snapshot(db.identity(u["id"]), o), "权限或政策已变化，请重试", 409
+    )
+    return t
+
+
+def rank_snapshot(q, o, docs, mode, weight, hints=None):
     t = dict(
         question=q,
-        order=oid,
+        order=o["id"],
         mode=mode,
         filters={k: v for k, v in o.items() if k not in ("refund", "shipping")},
         ms={},
         calls=dict(vector=0, cross=0, model=0),
     )
+    if hints:
+        t["topics"] = hints
     start = time.perf_counter()
     rank = search.retrieve(q, docs, t, mode, weight)
     t["ms"]["检索"] = round(1000 * (time.perf_counter() - start), 2)
     t["parents"] = list(dict.fromkeys(k.split("#")[0] for k, _ in rank))
-    db.require(
-        docs == db.snapshot(db.identity(u["id"]), o), "权限或政策已变化，请重试", 409
-    )
     return t
 
 

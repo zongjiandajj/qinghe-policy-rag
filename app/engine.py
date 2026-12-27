@@ -442,7 +442,16 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             relevant,
         )
     key = "answer:" + db.digest(
-        [u, o, q, stamp, os.getenv("QH_MODE"), online(), os.getenv("QH_MODEL")]
+        [
+            "evidence-v2",
+            u,
+            o,
+            q,
+            stamp,
+            os.getenv("QH_MODE"),
+            online(),
+            os.getenv("QH_MODEL"),
+        ]
     )
     hit = None if (replaying or a.fresh) else db.cache.read(key)
     if (

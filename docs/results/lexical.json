@@ -1,0 +1,741 @@
+{
+  "summary": {
+    "challenge": {
+      "questions": 8,
+      "targets": 12,
+      "literal": {
+        "found": 3,
+        "complete": 2
+      },
+      "expanded": {
+        "found": 12,
+        "complete": 8
+      }
+    },
+    "dev": {
+      "questions": 4,
+      "targets": 4,
+      "literal": {
+        "found": 1,
+        "complete": 1
+      },
+      "expanded": {
+        "found": 4,
+        "complete": 4
+      }
+    },
+    "test": {
+      "questions": 13,
+      "targets": 15,
+      "literal": {
+        "found": 15,
+        "complete": 13
+      },
+      "expanded": {
+        "found": 15,
+        "complete": 13
+      }
+    }
+  },
+  "rows": [
+    {
+      "split": "dev",
+      "family": "退货运费",
+      "order": "A101",
+      "question": "衣服退回去邮费算谁的",
+      "target": [
+        "A-WEAR-02-v1"
+      ],
+      "terms": [
+        "运费"
+      ],
+      "literal": {
+        "parents": [
+          "A-WEAR-05-v1",
+          "A-WEAR-06-v1"
+        ],
+        "found": 0,
+        "complete": false
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-02-v1",
+          "A-WEAR-05-v1",
+          "A-WEAR-06-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "dev",
+      "family": "换货",
+      "order": "A103",
+      "question": "买错尺码能换一件吗",
+      "target": [
+        "A-WEAR-06-v1"
+      ],
+      "terms": [
+        "换货"
+      ],
+      "literal": {
+        "parents": [
+          "A-WEAR-06-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-06-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "dev",
+      "family": "发票",
+      "order": "B201",
+      "question": "开票需要提供什么",
+      "target": [
+        "B-WEAR-07-v1"
+      ],
+      "terms": [
+        "发票"
+      ],
+      "literal": {
+        "parents": [],
+        "found": 0,
+        "complete": false
+      },
+      "expanded": {
+        "parents": [
+          "B-WEAR-07-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "dev",
+      "family": "优惠叠加",
+      "order": "A102",
+      "question": "满减和券可以同时使用吗",
+      "target": [
+        "A-CARE-03-v1"
+      ],
+      "terms": [
+        "优惠券"
+      ],
+      "literal": {
+        "parents": [
+          "A-CARE-08-v1",
+          "A-CARE-06-v1"
+        ],
+        "found": 0,
+        "complete": false
+      },
+      "expanded": {
+        "parents": [
+          "A-CARE-03-v1",
+          "A-CARE-08-v1",
+          "A-CARE-06-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "拆封",
+      "order": "A101",
+      "question": "这单拆封了还能退吗？",
+      "target": [
+        "A-WEAR-01-v2"
+      ],
+      "terms": [
+        "退货"
+      ],
+      "literal": {
+        "parents": [
+          "A-WEAR-02-v1",
+          "A-WEAR-01-v2"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-01-v2",
+          "A-WEAR-02-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "拆封",
+      "order": "B201",
+      "question": "外包装已经打开能否退货",
+      "target": [
+        "B-WEAR-01-v1"
+      ],
+      "terms": [],
+      "literal": {
+        "parents": [
+          "B-WEAR-06-v1",
+          "B-WEAR-01-v1",
+          "B-WEAR-02-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "B-WEAR-06-v1",
+          "B-WEAR-01-v1",
+          "B-WEAR-02-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "拆封",
+      "order": "A102",
+      "question": "洁面乳拆封了能退吗",
+      "target": [
+        "A-CARE-01-v1"
+      ],
+      "terms": [
+        "退货"
+      ],
+      "literal": {
+        "parents": [
+          "A-CARE-09-v1",
+          "A-CARE-02-v1",
+          "A-CARE-01-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-CARE-01-v1",
+          "A-CARE-09-v1",
+          "A-CARE-02-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "拆封",
+      "order": "A090",
+      "question": "我签收二十多天了，能退货吗",
+      "target": [
+        "A-WEAR-01-v1"
+      ],
+      "terms": [],
+      "literal": {
+        "parents": [
+          "A-WEAR-01-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-01-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "规格",
+      "order": "A101",
+      "question": "大号衬衫胸围有多少厘米",
+      "target": [
+        "A-WEAR-09-v1"
+      ],
+      "terms": [
+        "规格"
+      ],
+      "literal": {
+        "parents": [
+          "A-WEAR-09-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-09-v1",
+          "A-WEAR-06-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "规格",
+      "order": "A103",
+      "question": "小号的衣长是多少",
+      "target": [
+        "A-WEAR-010-v1"
+      ],
+      "terms": [
+        "规格"
+      ],
+      "literal": {
+        "parents": [
+          "A-WEAR-010-v1",
+          "A-WEAR-06-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-010-v1",
+          "A-WEAR-06-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "规格",
+      "order": "B202",
+      "question": "洁面乳容量有多大",
+      "target": [
+        "B-CARE-09-v1"
+      ],
+      "terms": [
+        "规格"
+      ],
+      "literal": {
+        "parents": [
+          "B-CARE-09-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "B-CARE-09-v1",
+          "B-CARE-06-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "物流",
+      "order": "A101",
+      "question": "现货付款后什么时候发出",
+      "target": [
+        "A-WEAR-04-v1"
+      ],
+      "terms": [
+        "发货"
+      ],
+      "literal": {
+        "parents": [
+          "A-WEAR-04-v1",
+          "A-WEAR-01-v2",
+          "A-WEAR-02-v1",
+          "A-WEAR-07-v1",
+          "A-WEAR-05-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-04-v1",
+          "A-WEAR-08-v1",
+          "A-WEAR-01-v2",
+          "A-WEAR-02-v1",
+          "A-WEAR-07-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "物流",
+      "order": "B201",
+      "question": "预售商品几天能发货",
+      "target": [
+        "B-WEAR-04-v1"
+      ],
+      "terms": [],
+      "literal": {
+        "parents": [
+          "B-WEAR-04-v1",
+          "B-WEAR-08-v1",
+          "B-WEAR-09-v1",
+          "B-WEAR-01-v1",
+          "B-WEAR-06-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "B-WEAR-04-v1",
+          "B-WEAR-08-v1",
+          "B-WEAR-09-v1",
+          "B-WEAR-01-v1",
+          "B-WEAR-06-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "改址",
+      "order": "A101",
+      "question": "发货之后能改收货地址吗",
+      "target": [
+        "A-WEAR-08-v1"
+      ],
+      "terms": [],
+      "literal": {
+        "parents": [
+          "A-WEAR-08-v1",
+          "A-WEAR-04-v1",
+          "A-WEAR-07-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-08-v1",
+          "A-WEAR-04-v1",
+          "A-WEAR-07-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "退款",
+      "order": "A102",
+      "question": "一般退款需要几天",
+      "target": [
+        "A-CARE-05-v1"
+      ],
+      "terms": [],
+      "literal": {
+        "parents": [
+          "A-CARE-05-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-CARE-05-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "物流和改址",
+      "order": "A101",
+      "question": "现货多久发出，发出后还能改地址吗",
+      "target": [
+        "A-WEAR-04-v1",
+        "A-WEAR-08-v1"
+      ],
+      "terms": [
+        "发货"
+      ],
+      "literal": {
+        "parents": [
+          "A-WEAR-04-v1",
+          "A-WEAR-08-v1",
+          "A-WEAR-01-v2",
+          "A-WEAR-02-v1",
+          "A-WEAR-07-v1"
+        ],
+        "found": 2,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-04-v1",
+          "A-WEAR-08-v1",
+          "A-WEAR-01-v2",
+          "A-WEAR-02-v1",
+          "A-WEAR-07-v1"
+        ],
+        "found": 2,
+        "complete": true
+      }
+    },
+    {
+      "split": "test",
+      "family": "规格和拆封",
+      "order": "A101",
+      "question": "大号胸围多少，拆了外包装能退货吗",
+      "target": [
+        "A-WEAR-01-v2",
+        "A-WEAR-09-v1"
+      ],
+      "terms": [
+        "规格"
+      ],
+      "literal": {
+        "parents": [
+          "A-WEAR-01-v2",
+          "A-WEAR-09-v1",
+          "A-WEAR-06-v1"
+        ],
+        "found": 2,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-09-v1",
+          "A-WEAR-01-v2",
+          "A-WEAR-06-v1"
+        ],
+        "found": 2,
+        "complete": true
+      }
+    },
+    {
+      "split": "challenge",
+      "family": "改址",
+      "order": "A101",
+      "question": "已经交到快递小哥手里，收件人搬家了怎么办",
+      "target": [
+        "A-WEAR-08-v1"
+      ],
+      "terms": [
+        "地址"
+      ],
+      "literal": {
+        "parents": [],
+        "found": 0,
+        "complete": false
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-08-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "challenge",
+      "family": "退款",
+      "order": "A102",
+      "question": "售后审核过了，原来那张卡还要等几天才有钱",
+      "target": [
+        "A-CARE-05-v1"
+      ],
+      "terms": [
+        "退款"
+      ],
+      "literal": {
+        "parents": [
+          "A-CARE-05-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "A-CARE-05-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "challenge",
+      "family": "规格",
+      "order": "B202",
+      "question": "这支洗面奶一瓶装多少毫升",
+      "target": [
+        "B-CARE-09-v1"
+      ],
+      "terms": [
+        "规格"
+      ],
+      "literal": {
+        "parents": [
+          "B-CARE-09-v1"
+        ],
+        "found": 1,
+        "complete": true
+      },
+      "expanded": {
+        "parents": [
+          "B-CARE-09-v1",
+          "B-CARE-06-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "challenge",
+      "family": "拆封",
+      "order": "B201",
+      "question": "盒子撕掉了还能反悔吗",
+      "target": [
+        "B-WEAR-01-v1"
+      ],
+      "terms": [
+        "退货"
+      ],
+      "literal": {
+        "parents": [],
+        "found": 0,
+        "complete": false
+      },
+      "expanded": {
+        "parents": [
+          "B-WEAR-01-v1",
+          "B-WEAR-02-v1"
+        ],
+        "found": 1,
+        "complete": true
+      }
+    },
+    {
+      "split": "challenge",
+      "family": "物流和改址",
+      "order": "B201",
+      "question": "多久交给快递，街道填错了还有救吗",
+      "target": [
+        "B-WEAR-04-v1",
+        "B-WEAR-08-v1"
+      ],
+      "terms": [
+        "发货",
+        "地址"
+      ],
+      "literal": {
+        "parents": [],
+        "found": 0,
+        "complete": false
+      },
+      "expanded": {
+        "parents": [
+          "B-WEAR-08-v1",
+          "B-WEAR-04-v1"
+        ],
+        "found": 2,
+        "complete": true
+      }
+    },
+    {
+      "split": "challenge",
+      "family": "规格和拆封",
+      "order": "A103",
+      "question": "这件从肩到下摆多长，已经打开袋子了还能退吗",
+      "target": [
+        "A-WEAR-01-v2",
+        "A-WEAR-010-v1"
+      ],
+      "terms": [
+        "规格",
+        "退货"
+      ],
+      "literal": {
+        "parents": [
+          "A-WEAR-02-v1",
+          "A-WEAR-01-v2"
+        ],
+        "found": 1,
+        "complete": false
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-01-v2",
+          "A-WEAR-010-v1",
+          "A-WEAR-02-v1",
+          "A-WEAR-06-v1"
+        ],
+        "found": 2,
+        "complete": true
+      }
+    },
+    {
+      "split": "challenge",
+      "family": "退款和改址",
+      "order": "A101",
+      "question": "钱多久回卡上，另一个包裹门牌填错也能调吗",
+      "target": [
+        "A-WEAR-05-v1",
+        "A-WEAR-08-v1"
+      ],
+      "terms": [
+        "地址",
+        "退款"
+      ],
+      "literal": {
+        "parents": [],
+        "found": 0,
+        "complete": false
+      },
+      "expanded": {
+        "parents": [
+          "A-WEAR-08-v1",
+          "A-WEAR-05-v1"
+        ],
+        "found": 2,
+        "complete": true
+      }
+    },
+    {
+      "split": "challenge",
+      "family": "拆封和退款",
+      "order": "A102",
+      "question": "盒子开过想退，钱多久回到卡里",
+      "target": [
+        "A-CARE-01-v1",
+        "A-CARE-05-v1"
+      ],
+      "terms": [
+        "退款",
+        "退货"
+      ],
+      "literal": {
+        "parents": [],
+        "found": 0,
+        "complete": false
+      },
+      "expanded": {
+        "parents": [
+          "A-CARE-01-v1",
+          "A-CARE-05-v1"
+        ],
+        "found": 2,
+        "complete": true
+      }
+    }
+  ]
+}

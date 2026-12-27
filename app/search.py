@@ -52,6 +52,9 @@ def chunks(p):
 
 # Expand only lexical rankings. Exact FAQ and vector scoring keep the original query.
 LEXICAL_TERMS = {
+    "freight": "运费",
+    "promo": "优惠券",
+    "replace": "换货",
     "dispatch": "发货",
     "address": "地址",
     "refund": "退款",
@@ -74,5 +77,8 @@ def retrieve(q, docs, t, mode="hybrid", weight=0.6):
     ]
     if extra:
         t["lexical_terms"] = extra
-    t["lexical"] = bm25("。".join([q, *extra]), pairs)
+    ranking = bm25("。".join([q, *extra]), pairs)
+    # Stable input order is not evidence. Do not pad a short result with zero scores.
+    t["lexical"] = [row for row in ranking if row[1] > 0]
+    t["excluded_chunks"] = len(ranking) - len(t["lexical"])
     return t["lexical"]

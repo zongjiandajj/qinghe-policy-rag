@@ -171,24 +171,9 @@ def control(op: str, u=Depends(admin)):
 
 @app.post("/api/compare")
 def compare(a: engine.Ask, u=Depends(admin)):
-    from .eval import compare
+    from .contrast import compare as contrast
 
-    db.require(os.getenv("QH_MODE") == "BGE-M3", "当前为词法模式，请先启用 BGE-M3", 409)
-    from .data import ORDERS
-
-    db.require(db.allowed(u, ORDERS.get(a.order)))
-    snapshot = db.snapshot(u, {**ORDERS[a.order], "applied": TODAY})
-    pair = [
-        compare(u, a.q, a.order, m, float(os.getenv("QH_WEIGHT", ".6")))
-        for m in ("dense", "hybrid")
-    ]
-    db.require(
-        snapshot
-        == db.snapshot(db.identity(u["id"]), {**ORDERS[a.order], "applied": TODAY}),
-        "对照期间政策变化",
-        409,
-    )
-    return pair
+    return contrast(u, a)
 
 
 @app.get("/api/log")

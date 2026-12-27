@@ -173,6 +173,41 @@ async function managePage(focus = "") {
     window.scrollTo(0, 0);
   };
 }
+const rankMethods = {
+  dense: "单路稠密", hybrid: "双路融合", literal: "BM25 原问", expanded: "BM25 主题扩展",
+};
+function contrastSummary([left, right]) {
+  const rows = new Map();
+  const lexical = left.mode === "literal";
+  const hints = right.lexical_terms || [];
+  for (const side of [left,right]) {
+    side.candidates.forEach((item, i) => {
+      if (!rows.has(item.id)) rows.set(item.id, {title:item.title});
+      rows.get(item.id)[side.mode] = { ...item, rank:i + 1 };
+    });
+  }
+  const excerpt = (mode, hit) => hit ?
+    `<section><b>${rankMethods[mode]} · ${esc(hit.chunk)} · ${esc(hit.score)}</b>
+      <p>${hit.text == null ? "片段未通过内容检查，已隐藏。" : esc(hit.text)}</p></section>` :
+    `<section>${rankMethods[mode]}未进入前五</section>`;
+  return `<article class="pad contrast"><h3>候选条款对照 · ${esc(left.order)}</h3>
+    <p>${esc(left.question)}</p>
+    ${lexical ? `<p class="muted">${hints.length ? "补充检索词　" + hints.map(esc).join("、") : "未补充检索词，两侧沿用原问。"}</p>` : ""}
+    ${lexical ? `<p class="muted">排除非正分片段　原问 ${left.excluded_chunks} 个 · 扩展后 ${right.excluded_chunks} 个</p>` : ""}
+    <p class="muted">每侧最多取五个不同的父条款。展开可核对首个命中片段及分数。排名变化不能单独判定答案质量。</p>
+    <div class="rank-line rank-head"><b>条款</b><span>${rankMethods[left.mode]}</span><span>${rankMethods[right.mode]}</span><span>右侧变化</span></div>
+    ${Array.from(rows, ([id, row]) => {
+      const a = row[left.mode], b = row[right.mode];
+      const delta = a && b ? a.rank - b.rank : 0;
+      const label = !a ? "进入前五" : !b ? "离开前五" :
+        delta > 0 ? "上升 " + delta : delta < 0 ? "下降 " + -delta : "持平";
+      return `<details><summary class="rank-line"><b>${esc(row.title)}<small>${esc(id)}</small></b>
+        <span>${a?.rank ?? "—"}</span><span>${b?.rank ?? "—"}</span>
+        <span class="${label === "持平" ? "muted" : "moved"}">${label}</span></summary>
+        <div class="rank-pair">${excerpt(left.mode,a)}${excerpt(right.mode,b)}</div></details>`;
+    }).join("") || "<p>两路检索都没有返回可展示的候选条款。</p>"}
+  </article>`;
+}
 function traceCard(t) {
   const names = {
     faq: "标准问法 · BM25",
@@ -184,7 +219,7 @@ function traceCard(t) {
     parents: "父条款",
     verified: "引用核验",
   };
-  return `<article class="pad"><div class="row"><em>${esc(t.route || { dense: "单路稠密", hybrid: "双路融合" }[t.mode])}</em><b>${esc(t.question)}</b> ${esc(t.order)}</div><p class="muted">${esc(t.reason || t.id)}</p>
+  return `<article class="pad"><div class="row"><em>${esc(t.route || rankMethods[t.mode])}</em><b>${esc(t.question)}</b> ${esc(t.order)}</div><p class="muted">${esc(t.reason || t.id)}</p>
  <div class="metrics">${Object.entries(t.ms)
    .map(([k, v]) => "<div>" + esc(k) + "<b>" + v + " ms</b></div>")
    .join("")}</div>
@@ -250,14 +285,14 @@ async function labPage() {
   let sequence = 0;
   $("lab").innerHTML =
     `<article class="pad"><div class="row"><input id="cq" style="flex:1;min-width:200px" value="${esc(last?.question || "这单拆封了还能退吗？")}"><select id="co" style="width:auto">${me.orders.map((o) => opt(o.id, o.id + " · " + o.item)).join("")}</select><button id="compare" class="primary">同题检索对照</button><button id="export">导出 JSON</button></div>
- <p class="muted">对照实验跳过 FAQ 和生成，使用相同的过滤条件、候选预算和重排器。耗时包含诊断查询，分段不可直接相加。</p>
+ <p class="muted">两侧使用同一份授权条款，跳过 FAQ 和生成。${me.mode.search === "BGE-M3" ? "比较单路稠密与双路融合，使用相同的候选预算和重排器。" : "比较原问和补充主题词后的 BM25 排序。试选 B201，输入“多久交给快递，街道填错了还有救吗”。"}</p>
  ${routeSummary(logs)}
  <div class="row"><select id="records" aria-label="选择历史记录" style="flex:1"></select><button id="replay">回放原记录</button><button id="again">按当前政策重跑</button></div>
  </article><div id="differences" aria-live="polite"></div><div id="results"></div>`;
   const show = (items, diff = null) => {
     report = items;
     $("export").disabled = !items.length;
-    $("differences").innerHTML = diff ? replaySummary(diff) : "";
+    $("differences").innerHTML = diff ? replaySummary(diff) : items.length === 2 ? contrastSummary(items) : "";
     $("results").className = items.length === 2 ? "dual" : "";
     $("results").innerHTML =
       items.map((t, i) => {

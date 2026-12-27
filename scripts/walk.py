@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -52,16 +53,38 @@ with sync_playwright() as pw:
     expect(page.locator("#pair-result")).to_contain_text("首重运费")
     page.keyboard.press("Escape")
     assert page.input_value("#order") == "A101"
-    if "BGE-M3" in page.inner_text("#mode"):
-        page.click("text=检索与评测")
-        page.click("#compare")
-        page.wait_for_selector(".dual article:nth-child(2) .rank:visible")
-        assert page.locator(".dual article").count() == 2
-        page.screenshot(path=out / "compare.png")
-        with page.expect_download() as x:
-            page.click("#export")
-        assert x.value.suggested_filename.endswith(".json")
-        page.click("text=客服问答")
+    vector = "BGE-M3" in page.inner_text("#mode")
+    page.click("text=检索与评测")
+    if not vector:
+        page.select_option("#co", "B201")
+        page.fill("#cq", "多久交给快递，街道填错了还有救吗")
+    page.click("#compare")
+    page.wait_for_selector(".contrast summary")
+    assert page.locator(".dual article").count() == 2
+    if not vector:
+        expect(page.locator(".contrast")).to_contain_text("补充检索词　发货、地址")
+        assert page.locator(".contrast summary").count() >= 1
+    page.locator(".contrast summary").first.click()
+    expect(page.locator(".rank-pair").first).to_be_visible()
+    page.locator(".contrast").screenshot(
+        path=out / ("compare-vector.png" if vector else "compare-lexical.png")
+    )
+    page.set_viewport_size({"width": 390, "height": 844})
+    if not vector:
+        page.locator(".contrast").screenshot(path=out / "compare-lexical-mobile.png")
+    page.set_viewport_size({"width": 320, "height": 760})
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.set_viewport_size({"width": 1400, "height": 940})
+    with page.expect_download() as x:
+        page.click("#export")
+    pair = json.loads(x.value.path().read_text())
+    assert len(pair) == 2 and pair[0]["snapshot"] == pair[1]["snapshot"]
+    if vector:
+        assert all(item["candidates"] for item in pair)
+    else:
+        assert pair[1]["candidates"] and "B-WEAR-08-v1" in pair[1]["parents"][:5]
+    page.click("text=客服问答")
+    assert page.input_value("#order") == "A101"
     page.select_option("#scope", "B/wear")
     page.select_option("#order", "B201")
     send("这单拆封了还能退吗？", "不支持")
