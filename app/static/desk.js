@@ -159,12 +159,16 @@ function returnWindow(w) {
     <span>仅核算时间，商品状态仍须符合下方条款。</span>
   </section>`;
 }
-async function send(q) {
+function clearChoices() {
+  $("feed").querySelectorAll(".choices").forEach(el => el.remove());
+}
+async function send(q, preserveDraft = false) {
   if (!q.trim() || $("send").disabled) return;
   const e = epoch;
   document.querySelector(".welcome")?.remove();
   $("send").disabled = true;
-  $("q").value = "";
+  clearChoices();
+  if (!preserveDraft) $("q").value = "";
   bubble(esc(q), true);
   $("send").textContent = "核对中…";
   try {
@@ -188,6 +192,9 @@ async function send(q) {
         esc(r.text) +
         "</p>" +
         esc(r.reason) +
+        (r.choices?.length ? '<div class="choices">' +
+          r.choices.map(c => '<button type="button" data-choice="' + esc(c) + '">' +
+            esc(c) + '</button>').join("") + '</div>' : "") +
         returnWindow(r.return_window) +
         r.refs
           .map(
@@ -221,6 +228,7 @@ async function send(q) {
   }
 }
 $("feed").onclick = (e) => {
+  if (e.target.dataset.choice) return send(e.target.dataset.choice, true);
   if (e.target.dataset.key) source(e.target.dataset.key);
 };
 $("compose").onsubmit = (e) => {
@@ -245,6 +253,7 @@ for (const s of [
 }
 $("role").onchange = login;
 function clearSelection() {
+  clearChoices();
   epoch++;
   last = null;
   $("send").disabled = false;

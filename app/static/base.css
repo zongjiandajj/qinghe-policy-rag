@@ -573,3 +573,4 @@ hr {
 .pair-grid mark { display:inline; margin:0; }
 #pair-result { margin:16px 0; }
 #pair-result > p { margin-bottom:10px; }
+.bubble .choices { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 4px; }

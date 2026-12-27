@@ -220,6 +220,20 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             orders.resolve(u, code)
     multiple = len(set(typed)) > 1
     oid = "" if multiple else (typed[0] if typed else a.order)
+    # Only the immediately pending read-only status choice can supply an order.
+    if (
+        prev.get("pending") == "tracking"
+        and prev.get("order")
+        and (prev["shop"], prev["cat"]) == (a.shop, a.cat)
+        and (not oid or oid == prev["order"])
+    ):
+        choice = re.fullmatch(
+            r"(?:先)?(?:查询|查|看)?(退款|物流|快递)(?:进度)?[。？！?! ]*", q
+        )
+        if choice:
+            oid = prev["order"]
+            orders.resolve(u, oid)
+            q = "退款进度" if choice[1] == "退款" else "物流进度"
     # Keep the intent for a new order but never carry over the old item's state.
     switched = bool(prev.get("order") and oid and oid != prev["order"])
     follow = followup(q) or (
@@ -261,16 +275,9 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         filters={k: v for k, v in o.items() if k not in ["refund", "shipping"]},
         topics=wants,
     )
-    if not replaying:
-        db.cache.set(
-            sess,
-            dict(
-                q=re.sub("[ABab][0-9]+", "", q), order=oid, shop=o["shop"], cat=o["cat"]
-            ),
-        )
     lapse("鉴权与分流", start)
 
-    def done(route, msg, refs=None, why="", key=None):
+    def done(route, msg, refs=None, why="", key=None, *, choices=(), pending=""):
         refs = refs or []
         checking = time.perf_counter()
         current = db.identity(u["id"])
@@ -310,6 +317,28 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             order=oid,
             id=t["id"],
         )
+        if multiple:
+            for code in choices:
+                orders.resolve(current, code)
+        if choices and not replaying:
+            r["choices"] = list(choices)
+        if not replaying:
+            context_q = re.sub("[ABab][0-9]+", "", q)
+            if multiple:
+                # An attribute in a multi-order request may describe another item.
+                context_q = SIZE.sub("", PACKAGING.sub("", context_q))
+                if "return" in wants and "return" not in topics(context_q):
+                    context_q += "能退吗？"
+            db.cache.set(
+                sess,
+                dict(
+                    q=context_q,
+                    order=oid,
+                    shop=o["shop"],
+                    cat=o["cat"],
+                    pending=pending,
+                ),
+            )
         if route in {"RAG", "缓存"}:
             policy = next((p for p in refs if p["topic"] == "return"), None)
             if policy:
@@ -339,7 +368,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         return done("人工", "暂时无法确认，请转交专员核实。", refs, why)
 
     if multiple:
-        return done("追问", "请一次核对一笔订单，先提供一个订单号。")
+        choices = list(dict.fromkeys(typed)) if wants else []
+        return done("追问", "请一次核对一笔订单，先提供一个订单号。", choices=choices)
     if re.search("另(?:一)?(?:个包裹|笔订单|单货)", q):
         return done("追问", "涉及不同订单，请分别提供订单号和对应问题。")
     if not wants or re.search(
@@ -355,7 +385,12 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         return done("追问", "当前订单与提问的商品不符，请确认订单号。")
     if wants == ["tracking"]:
         if len(orders.tracking_fields(q)) > 1:
-            return done("追问", "请问先查询退款进度还是物流进度？")
+            return done(
+                "追问",
+                "请问先查询退款进度还是物流进度？",
+                choices=("退款进度", "物流进度"),
+                pending="tracking",
+            )
         result = orders.progress(u, oid, q)
         return done("订单", result) if result else human("模拟订单系统未查到进度")
     if len(set(sizes)) > 1:
@@ -364,7 +399,11 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         return done("追问", "当前订单规格不符，请选择对应规格的订单。")
     states = packaging_states(q)
     if "return" in wants and len(states) > 1:
-        return done("追问", "同时提到已拆封和未拆封，请确认当前商品的拆封状态。")
+        return done(
+            "追问",
+            "同时提到已拆封和未拆封，请确认当前商品的拆封状态。",
+            choices=("未拆封", "已拆封"),
+        )
     if (
         "return" in wants
         and not states
@@ -372,7 +411,9 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         and not re.search("吊牌|无理由|包装", q)
         and len(wants) == 1
     ):
-        return done("追问", "请确认是否已拆封、穿洗或剪掉吊牌。")
+        return done(
+            "追问", "请确认是否已拆封、穿洗或剪掉吊牌。", choices=("未拆封", "已拆封")
+        )
     if "product" in wants and not o["size"]:
         return done("追问", "请提供商品规格或订单号。")
     if not oid:

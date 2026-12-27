@@ -923,3 +923,63 @@ def test_comparison_rechecks_when_policy_or_access_changes(client, monkeypatch):
     monkeypatch.setattr(db, "identity", blocked)
     monkeypatch.setattr(db, "rows", racing_rows)
     assert pair(client).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("choice", "result"),
+    [
+        ("先看物流", "签收"),
+        ("退款", "审核中"),
+        ("退款进度", "审核中"),
+        ("查快递。", "签收"),
+    ],
+)
+def test_track_choice_restores_only_confirmed_order(client, choice, result):
+    question = ask(client, "A101 的退款进度和物流进度", "")
+    assert question["choices"] == ["退款进度", "物流进度"]
+    answer = ask(client, choice, "")
+    assert (
+        answer["route"] == "订单"
+        and result in answer["text"]
+        and answer["order"] == "A101"
+    )
+    assert not answer["refs"] and not answer.get("choices")
+    assert not any(answer["trace"]["calls"].values())
+    assert ask(client, "物流", "")["route"] != "订单"
+
+
+def test_tracking_choice_needs_same_session_and_scope(client):
+    q = "我的退款到账了吗，快递到哪了"
+    ask(client, q)
+    assert ask(client, "退款", "", session="new")["route"] != "订单"
+    assert ask(client, "物流", "B201")["route"] != "订单"
+    ask(client, q)
+    assert ask(client, "申请退款", "")["route"] != "订单"
+    ask(client, q)
+    assert ask(client, "物流什么时候发货", "")["route"] != "订单"
+    ask(client, q)
+    assert ask(client, "退款进度", "A102")["route"] == "人工"
+    ask(client, q)
+    assert ask(client, "帮我直接退款", "A101")["route"] == "人工"
+
+
+def test_two_clarifications_can_be_combined(client):
+    res = ask(client, "A101 和 A103 的退款进度和物流进度", "")
+    assert res["choices"] == ["A101", "A103"] and not res["order"]
+    res = ask(client, res["choices"][0], "")
+    assert res["choices"] == ["退款进度", "物流进度"]
+    assert "审核中" in ask(client, res["choices"][0], "")["text"]
+    res = ask(client, "能退吗", "B201")
+    assert res["choices"] == ["未拆封", "已拆封"]
+    assert "不支持" in ask(client, res["choices"][1], "B201")["text"]
+
+
+def test_pick_order_does_not_carry_other_orders_condition(client):
+    res = ask(client, "A101未拆封，B201能退吗", "")
+    assert res["choices"] == ["A101", "B201"]
+    answer = ask(client, "B201", "")
+    assert answer["route"] == "追问" and answer["choices"] == ["未拆封", "已拆封"]
+    assert "未拆封" not in answer["trace"]["question"]
+    assert "不支持" in ask(client, "已拆封", "B201")["text"]
+    ask(client, "A101大号和A103的尺寸是多少", "")
+    assert "96" in ask(client, "A103", "")["text"]
