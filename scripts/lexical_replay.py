@@ -7,6 +7,28 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
+def budgets(rows, mode):
+    result = []
+    for k in range(1, 6):
+        choices = [row[mode]["parents"][:k] for row in rows]
+        covered = [
+            len(set(ids) & set(r["target"]))
+            for ids, r in zip(choices, rows, strict=True)
+        ]
+        result.append(
+            dict(
+                k=k,
+                selected=sum(map(len, choices)),
+                matched=sum(covered),
+                complete=sum(
+                    count == len(row["target"])
+                    for count, row in zip(covered, rows, strict=True)
+                ),
+            )
+        )
+    return result
+
+
 def run(client):
     from app.eval import CASES, gold
 
@@ -19,6 +41,7 @@ def run(client):
         )
         assert pair[0]["snapshot"] == pair[1]["snapshot"]
         target = sorted(gold(oid, codes))
+        assert all(t["benchmark"] == {"split": split, "target": target} for t in pair)
         row = {
             "split": split,
             "family": family,
@@ -49,6 +72,7 @@ def run(client):
             summary[split][mode] = {
                 k: sum(r[mode][k] for r in group) for k in ("found", "complete")
             }
+            summary[split][mode]["budgets"] = budgets(group, mode)
     return {"summary": summary, "rows": rows}
 
 

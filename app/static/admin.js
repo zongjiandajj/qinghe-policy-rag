@@ -176,6 +176,25 @@ async function managePage(focus = "") {
 const rankMethods = {
   dense: "单路稠密", hybrid: "双路融合", literal: "BM25 原问", expanded: "BM25 主题扩展",
 };
+function evidenceBudget(items) {
+  const reference = items[0].benchmark;
+  if (!reference) return "";
+  return `<section class="evidence-budget" aria-label="候选条款数量实验">
+    <div class="row"><strong>取几条能找齐依据？</strong>
+    <label>每侧最多取 <select id="candidate-limit">${[1,2,3,4,5].map(k => opt(k, k + " 条")).join("")}</select></label></div>
+    <div class="budget-pair" id="budget-result" aria-live="polite"></div>
+    <small>只在题目、订单和适用政策与合成样本相符时展示。按条款编号核对，切换数量不重跑检索，不改变下方排名和导出。</small>
+  </section>`;
+}
+function budgetResult(items, k) {
+  return items.map(side => {
+    const targets = side.benchmark.target;
+    const ids = side.candidates.slice(0, k).map(x => x.id);
+    const missing = targets.filter(id => !ids.includes(id));
+    return `<div><b>${rankMethods[side.mode]} · 命中 ${targets.length - missing.length} / ${targets.length}</b>
+      <p>入选 ${ids.length} 条 · ${missing.length ? "尚缺 " + missing.map(esc).join("、") : "已找齐"}</p></div>`;
+  }).join("");
+}
 function contrastSummary([left, right]) {
   const rows = new Map();
   const lexical = left.mode === "literal";
@@ -194,6 +213,7 @@ function contrastSummary([left, right]) {
     <p>${esc(left.question)}</p>
     ${lexical ? `<p class="muted">${hints.length ? "补充检索词　" + hints.map(esc).join("、") : "未补充检索词，两侧沿用原问。"}</p>` : ""}
     ${lexical ? `<p class="muted">排除非正分片段　原问 ${left.excluded_chunks} 个 · 扩展后 ${right.excluded_chunks} 个</p>` : ""}
+    ${evidenceBudget([left, right])}
     <p class="muted">每侧最多取五个不同的父条款。展开可核对首个命中片段及分数。排名变化不能单独判定答案质量。</p>
     <div class="rank-line rank-head"><b>条款</b><span>${rankMethods[left.mode]}</span><span>${rankMethods[right.mode]}</span><span>右侧变化</span></div>
     ${Array.from(rows, ([id, row]) => {
@@ -293,6 +313,13 @@ async function labPage() {
     report = items;
     $("export").disabled = !items.length;
     $("differences").innerHTML = diff ? replaySummary(diff) : items.length === 2 ? contrastSummary(items) : "";
+    const limit = $("candidate-limit");
+    if (limit) {
+      limit.onchange = () => {
+        $("budget-result").innerHTML = budgetResult(items, Number(limit.value));
+      };
+      limit.onchange();
+    }
     $("results").className = items.length === 2 ? "dual" : "";
     $("results").innerHTML =
       items.map((t, i) => {

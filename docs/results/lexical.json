@@ -5,11 +5,75 @@
       "targets": 12,
       "literal": {
         "found": 3,
-        "complete": 2
+        "complete": 2,
+        "budgets": [
+          {
+            "k": 1,
+            "selected": 3,
+            "matched": 2,
+            "complete": 2
+          },
+          {
+            "k": 2,
+            "selected": 4,
+            "matched": 3,
+            "complete": 2
+          },
+          {
+            "k": 3,
+            "selected": 4,
+            "matched": 3,
+            "complete": 2
+          },
+          {
+            "k": 4,
+            "selected": 4,
+            "matched": 3,
+            "complete": 2
+          },
+          {
+            "k": 5,
+            "selected": 4,
+            "matched": 3,
+            "complete": 2
+          }
+        ]
       },
       "expanded": {
         "found": 12,
-        "complete": 8
+        "complete": 8,
+        "budgets": [
+          {
+            "k": 1,
+            "selected": 8,
+            "matched": 8,
+            "complete": 4
+          },
+          {
+            "k": 2,
+            "selected": 14,
+            "matched": 12,
+            "complete": 8
+          },
+          {
+            "k": 3,
+            "selected": 15,
+            "matched": 12,
+            "complete": 8
+          },
+          {
+            "k": 4,
+            "selected": 16,
+            "matched": 12,
+            "complete": 8
+          },
+          {
+            "k": 5,
+            "selected": 16,
+            "matched": 12,
+            "complete": 8
+          }
+        ]
       }
     },
     "dev": {
@@ -17,11 +81,75 @@
       "targets": 4,
       "literal": {
         "found": 1,
-        "complete": 1
+        "complete": 1,
+        "budgets": [
+          {
+            "k": 1,
+            "selected": 3,
+            "matched": 1,
+            "complete": 1
+          },
+          {
+            "k": 2,
+            "selected": 5,
+            "matched": 1,
+            "complete": 1
+          },
+          {
+            "k": 3,
+            "selected": 5,
+            "matched": 1,
+            "complete": 1
+          },
+          {
+            "k": 4,
+            "selected": 5,
+            "matched": 1,
+            "complete": 1
+          },
+          {
+            "k": 5,
+            "selected": 5,
+            "matched": 1,
+            "complete": 1
+          }
+        ]
       },
       "expanded": {
         "found": 4,
-        "complete": 4
+        "complete": 4,
+        "budgets": [
+          {
+            "k": 1,
+            "selected": 4,
+            "matched": 4,
+            "complete": 4
+          },
+          {
+            "k": 2,
+            "selected": 6,
+            "matched": 4,
+            "complete": 4
+          },
+          {
+            "k": 3,
+            "selected": 8,
+            "matched": 4,
+            "complete": 4
+          },
+          {
+            "k": 4,
+            "selected": 8,
+            "matched": 4,
+            "complete": 4
+          },
+          {
+            "k": 5,
+            "selected": 8,
+            "matched": 4,
+            "complete": 4
+          }
+        ]
       }
     },
     "test": {
@@ -29,11 +157,75 @@
       "targets": 15,
       "literal": {
         "found": 15,
-        "complete": 13
+        "complete": 13,
+        "budgets": [
+          {
+            "k": 1,
+            "selected": 13,
+            "matched": 10,
+            "complete": 8
+          },
+          {
+            "k": 2,
+            "selected": 22,
+            "matched": 14,
+            "complete": 12
+          },
+          {
+            "k": 3,
+            "selected": 29,
+            "matched": 15,
+            "complete": 13
+          },
+          {
+            "k": 4,
+            "selected": 32,
+            "matched": 15,
+            "complete": 13
+          },
+          {
+            "k": 5,
+            "selected": 35,
+            "matched": 15,
+            "complete": 13
+          }
+        ]
       },
       "expanded": {
         "found": 15,
-        "complete": 13
+        "complete": 13,
+        "budgets": [
+          {
+            "k": 1,
+            "selected": 13,
+            "matched": 12,
+            "complete": 10
+          },
+          {
+            "k": 2,
+            "selected": 24,
+            "matched": 15,
+            "complete": 13
+          },
+          {
+            "k": 3,
+            "selected": 31,
+            "matched": 15,
+            "complete": 13
+          },
+          {
+            "k": 4,
+            "selected": 34,
+            "matched": 15,
+            "complete": 13
+          },
+          {
+            "k": 5,
+            "selected": 37,
+            "matched": 15,
+            "complete": 13
+          }
+        ]
       }
     }
   },

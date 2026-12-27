@@ -15,7 +15,34 @@ def p95(values):
     return sorted(values)[math.ceil(len(values) * 0.95) - 1]
 
 
+def verify_lexical():
+    data = read("lexical")
+    assert len(data["rows"]) == 25
+    for split, group in data["summary"].items():
+        rows = [r for r in data["rows"] if r["split"] == split]
+        assert len(rows) == group["questions"]
+        assert sum(len(r["target"]) for r in rows) == group["targets"]
+        for mode in ("literal", "expanded"):
+            observed = []
+            for k in range(1, 6):
+                selected = matched = complete = 0
+                for r in rows:
+                    parents = r[mode]["parents"]
+                    assert len(set(parents)) == len(parents) <= 5
+                    top = parents[:k]
+                    selected += len(top)
+                    matched += sum(i in top for i in r["target"])
+                    complete += all(i in top for i in r["target"])
+                observed.append(
+                    dict(k=k, selected=selected, matched=matched, complete=complete)
+                )
+            assert observed == group[mode]["budgets"]
+            assert observed[-1]["complete"] == group[mode]["complete"]
+            assert observed[-1]["matched"] == group[mode]["found"]
+
+
 def check():
+    verify_lexical()
     ret = read("retrieval")
     assert ret["config"]["indexed"] == ret["config"]["children"]
     for split in ("dev", "test", "challenge"):

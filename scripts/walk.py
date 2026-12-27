@@ -64,6 +64,13 @@ with sync_playwright() as pw:
     if not vector:
         expect(page.locator(".contrast")).to_contain_text("补充检索词　发货、地址")
         assert page.locator(".contrast summary").count() >= 1
+        panel = page.locator(".budget-pair > div").nth(1)
+        expect(panel).to_contain_text("命中 1 / 2")
+        expect(panel).to_contain_text("尚缺 B-WEAR-04-v1")
+        page.select_option("#candidate-limit", "2")
+        expect(panel).to_contain_text("命中 2 / 2")
+        expect(panel).to_contain_text("已找齐")
+        expect(page.locator(".budget-pair > div").first).to_contain_text("命中 0 / 2")
     page.locator(".contrast summary").first.click()
     expect(page.locator(".rank-pair").first).to_be_visible()
     page.locator(".contrast").screenshot(
@@ -83,6 +90,10 @@ with sync_playwright() as pw:
         assert all(item["candidates"] for item in pair)
     else:
         assert pair[1]["candidates"] and "B-WEAR-08-v1" in pair[1]["parents"][:5]
+        assert len(pair[1]["benchmark"]["target"]) == 2
+        page.fill("#cq", "换一个未标注的问题")
+        page.click("#compare")
+        expect(page.locator("#candidate-limit")).to_have_count(0)
     page.click("text=客服问答")
     assert page.input_value("#order") == "A101"
     page.select_option("#scope", "B/wear")

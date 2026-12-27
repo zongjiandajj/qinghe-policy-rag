@@ -1143,3 +1143,43 @@ def test_paired_bm25_archive(client):
     assert case["literal"]["found"] == 0
     assert case["expanded"]["found"] == 2 and case["expanded"]["complete"]
     assert db.rows(db.audit) == []
+
+
+def test_comparison_label_requires_exact_question_order_and_snapshot(client):
+    def pair(q="多久交给快递，街道填错了还有救吗", order="B201"):
+        return (
+            client.post("/api/compare", json={"q": q, "order": order})
+            .raise_for_status()
+            .json()
+        )
+
+    targets = ["B-WEAR-04-v1", "B-WEAR-08-v1"]
+    left, right = pair()
+    assert (
+        left["benchmark"]
+        == right["benchmark"]
+        == {"split": "challenge", "target": targets}
+    )
+    assert not left["candidates"] and len(right["candidates"]) == 2
+    assert all("benchmark" not in trace for trace in pair(order="A101"))
+    assert all("benchmark" not in trace for trace in pair(q="什么时候交给快递"))
+    with db.engine.begin() as c:
+        key = "B-WEAR-04-v1"
+        row = db.get(c, db.policies, key)
+        db.update(c, db.policies, key, dict(row, status="withdrawn"))
+    changed = pair()
+    assert all("benchmark" not in trace for trace in changed)
+    assert key not in json.dumps(changed)
+
+
+def test_candidate_budget_treats_partial_coverage_as_incomplete():
+    from scripts.lexical_replay import budgets
+
+    rows = [
+        dict(target=["a", "b"], expanded=dict(parents=["b", "c", "a"])),
+        dict(target=["d"], expanded=dict(parents=[])),
+    ]
+    values = budgets(rows, "expanded")
+    assert values[0] == dict(k=1, selected=1, matched=1, complete=0)
+    assert values[2] == dict(k=3, selected=3, matched=2, complete=1)
+    assert values[-1] == dict(k=5, selected=3, matched=2, complete=1)
