@@ -574,3 +574,15 @@ hr {
 #pair-result { margin:16px 0; }
 #pair-result > p { margin-bottom:10px; }
 .bubble .choices { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 4px; }
+.coverage { margin:16px 0; background:white; border-radius:10px; padding:14px; overflow-wrap:anywhere; }
+.coverage small { display:block; color:#546760; }
+.period { margin:12px 0 0 4px; padding-left:14px; border-left:3px solid #3a927b; font-size:13px; font-variant-numeric:tabular-nums; }
+.period div:first-child { display:flex; flex-wrap:wrap; gap:2px 14px; justify-content:space-between; color:#126654; }
+.period span { font-weight:600; }
+.period.gap, .period.conflict { border-color:#c5722e; }
+.period.gap div:first-child, .period.conflict div:first-child { color:#9e440b; }
+@media(max-width:540px) {
+  .coverage { padding:10px; }
+  .period { padding-left:9px; margin-left:0; }
+}
+.period strong { font-size: 14px; font-weight: 650; }

@@ -29,6 +29,8 @@ with sync_playwright() as pw:
     p.wait_for_selector(".impact-row")
     assert "变化 2 笔" in p.inner_text(".impact")
     assert p.locator(".impact-row").count() == 4
+    assert p.locator(".period.covered").count() == 2
+    assert "A-WEAR-03-v1 → A-WEAR-03-v2" in p.inner_text(".coverage")
     p.screenshot(path=out / "publish-impact.png")
     p.set_viewport_size({"width": 390, "height": 844})
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
@@ -53,6 +55,16 @@ with sync_playwright() as pw:
     p.click("button[data-impact=A-WEAR-03-v2]")
     p.wait_for_selector(".impact-row .gap")
     assert p.locator(".impact-row .gap").count() == 2
+    assert p.locator(".period.gap").count() == 1
+    assert "A-WEAR-03-v2 → 无适用条款" in p.inner_text(".period.gap")
+    p.locator(".impact").screenshot(path=out / "coverage.png")
+    for width in (390, 320):
+        p.set_viewport_size({"width": width, "height": 844})
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert p.locator(".impact").evaluate("e=>e.scrollWidth<=e.clientWidth")
+        if width == 390:
+            p.locator(".coverage").screenshot(path=out / "coverage-mobile.png")
+    p.set_viewport_size({"width": 1376, "height": 940})
     p.click("button[data-id=A-WEAR-03-v2]")
     p.wait_for_selector("text=已撤回", state="attached")
     p.click("text=客服问答")

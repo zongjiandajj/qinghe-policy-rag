@@ -6,8 +6,8 @@ import os
 import re
 import threading
 import time
-import zipfile
 import unicodedata
+import zipfile
 from datetime import date
 from pathlib import Path
 
@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import search
 from . import store as db
+from .coverage import timeline
 from .data import ORDERS, TODAY
 
 TOPICS = {
@@ -233,7 +234,11 @@ def impact(key, u):
                 status=status,
             )
         )
+    coverage = timeline(relevant, projected, rows)
+    current = db.identity(u["id"])
+    db.require(current["ops"] and db.allowed(current, p))
     return dict(
+        coverage=coverage,
         operation=op,
         basis=p["basis"],
         stamp=db.digest(relevant),

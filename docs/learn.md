@@ -52,5 +52,5 @@ MySQL 的 policies 表中，A-WEAR-01-v2 为 live，days=7，allow=true。outbox
 
 1. 先把订单换成 A090、A104、A102、B201，预测哪个字段改变结果。再对照[业务实测](results/business.json)。
 2. 问“退货运费谁承担”，在评测台查看 calls。第二次命中缓存时，找出 [engine.py:447](../app/engine.py#L447) 和最后一次权威复查各负责什么。
-3. 沿 [govern.py:247](../app/govern.py#L247) 的事务写入和 [govern.py:282](../app/govern.py#L282) 的任务补偿，解释[暂停同步记录](results/withdraw.json)里为什么还能查到两个向量、却已无法引用。
+3. 沿 [govern.py:252](../app/govern.py#L252) 的事务写入和 [govern.py:287](../app/govern.py#L287) 的任务补偿，解释[暂停同步记录](results/withdraw.json)里为什么还能查到两个向量、却已无法引用。
 4. 打开[评测代码](../app/eval.py#L85)，用一道双证据题手算只找到其中一条时的 Recall@5 与 Hit@5，然后对比[口语失败样例](results/handoffs.json)。想一想为什么旧版检索第一名正确仍然会转人工。再查看[新版分流回放](results/routes-after.json)，找出系统在哪一步识别了口语中的拆封与反悔。

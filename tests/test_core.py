@@ -983,3 +983,64 @@ def test_pick_order_does_not_carry_other_orders_condition(client):
     assert "不支持" in ask(client, "已拆封", "B201")["text"]
     ask(client, "A101大号和A103的尺寸是多少", "")
     assert "96" in ask(client, "A103", "")["text"]
+
+
+def test_coverage_without_sample_orders_and_withdrawal(client):
+    key = upload(client, start="2027-02-01").json()["id"]
+    result = impact(client, key)
+    assert result["changed"] == 0
+    view = result["coverage"]
+    old = "A-WEAR-03-v1"
+    assert view["state"] == "ok" and view["unsampled_changes"] == 1
+    prior, future = view["periods"]
+    assert prior["end"] == future["start"] == "2027-02-01"
+    assert prior["sample_count"] == 4 and not prior["changed"]
+    assert future == dict(
+        start="2027-02-01",
+        end="",
+        before=[old],
+        after=[key],
+        changed=True,
+        state="covered",
+        sample_count=0,
+    )
+    publish(client, key)
+    withdraw = impact(client, key)
+    assert withdraw["gaps"] == 0 and withdraw["coverage"]["gaps"] == 1
+    assert withdraw["coverage"]["periods"][-1]["after"] == []
+    assert withdraw["coverage"]["periods"][-1]["state"] == "gap"
+
+
+def test_coverage_end_exclusive_and_overlap(client):
+    key = upload(client, start="2026-12-15").json()["id"]
+    periods = impact(client, key)["coverage"]["periods"]
+    assert [r["sample_count"] for r in periods] == [3, 1]
+    publish(client, key)
+    other = upload(client, "独立叠加规则", code="88", start="2026-12-14").json()["id"]
+    changes = impact(client, other)["coverage"]
+    assert changes["conflicts"] == 2
+    assert [r["sample_count"] for r in changes["periods"]] == [2, 1, 1]
+    assert changes["periods"][-1]["after"] == sorted([key, other])
+    assert all("body" not in t for t in changes["periods"])
+
+
+def test_coverage_mixed_dates_keep_actual_order_checks(client):
+    key = upload(client, "申请当日叠加", basis="applied", code="98").json()["id"]
+    info = impact(client, key)
+    assert info["coverage"] == {"state": "mixed", "periods": []}
+    assert info["conflicts"] == 4
+    assert all(row["date"] == "2026-12-20" for row in info["rows"])
+
+
+def test_coverage_rechecks_operator(client, monkeypatch):
+    key = upload(client).json()["id"]
+    original = govern.timeline
+
+    def demote(*args):
+        with db.engine.begin() as c:
+            user = db.get(c, db.users, "ops")
+            db.update(c, db.users, "ops", dict(user, ops=False))
+        return original(*args)
+
+    monkeypatch.setattr(govern, "timeline", demote)
+    assert client.get("/api/impact/" + key).status_code == 403

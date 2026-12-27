@@ -1,5 +1,24 @@
+function coverageSummary(c) {
+  if (c.state === "mixed") return "条款日期依据不同，请按每笔订单分别核对。";
+  return `操作后有 ${c.gaps} 段缺少条款，${c.conflicts} 段存在冲突。` +
+    (c.unsampled_changes ? `另有 ${c.unsampled_changes} 段变化未被模拟订单覆盖。` : "");
+}
+function coveragePanel(c) {
+  if (c.state === "mixed") return "";
+  const labels = { gap: "缺少条款", conflict: "条款冲突", covered: "唯一条款" };
+  const ids = (list) => list.map(esc).join("、") || "无适用条款";
+  return `<section class="coverage" aria-label="政策生效时间线">
+    <b>按日期核对条款</b><small>从首个生效日开始，包含起日，不含截止日。</small>
+    ${c.periods.map(p => `<div class="period ${p.state}">
+      <div><strong>${esc(p.start)}${p.end ? " 至 " + esc(p.end) + " 前" : " 起"}</strong>
+        <span>${labels[p.state]}</span></div>
+      <div>${ids(p.before)}${p.changed ? " → " + ids(p.after) : "（不变）"}</div>
+      <small>${p.sample_count ? "对应 " + p.sample_count + " 笔模拟订单" : "此日期段没有模拟订单"}</small>
+    </div>`).join("")}
+  </section>`;
+}
 function impactSummary(data) {
-  return `模拟订单 ${data.rows.length} 笔，变化 ${data.changed} 笔，其中缺少条款 ${data.gaps} 笔、条款冲突 ${data.conflicts} 笔。`;
+  return `模拟订单 ${data.rows.length} 笔，变化 ${data.changed} 笔，其中缺少条款 ${data.gaps} 笔、条款冲突 ${data.conflicts} 笔。${coverageSummary(data.coverage)}`;
 }
 function impactPanel(data) {
   const basis = { bought: "购买日", received: "签收日", applied: "申请日" };
@@ -8,12 +27,14 @@ function impactPanel(data) {
   return `<div class="impact">
     <b>${data.operation === "publish" ? "发布" : "撤回"}影响 · 按${basis[data.basis]}</b>
     <p>${impactSummary(data)}</p>
+    ${coveragePanel(data.coverage)}
+    <b>逐笔核对</b>
     ${data.rows.map((r) => `<div class="impact-row">
       <div><b>${esc(r.order)}</b>　${esc(r.date)}</div>
       <span>${ids(r.before)}${r.status === "unchanged" ? "" : " → " + ids(r.after)}</span>
       <strong class="${r.status}">${labels[r.status]}</strong>
     </div>`).join("")}
-    <small>只比较当前模拟订单的适用条款。缺少条款或同主题冲突时，问答会转人工。预览不会修改数据。</small>
+    <small>缺少条款或同主题冲突时，问答会转人工。预览不会修改数据。</small>
   </div>`;
 }
 const opt = (v, title) =>
