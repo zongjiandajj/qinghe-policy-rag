@@ -17,8 +17,27 @@ function coveragePanel(c) {
     </div>`).join("")}
   </section>`;
 }
+function deadlineLine(change) {
+  if (!change) return "";
+  const { before, after, transition } = change;
+  const date = w => {
+    if (!w) return "无法确定";
+    const n = w.remaining;
+    const text = n < 0 ? "超期 " + (-n) + " 天" : n ? "剩 " + n + " 天" : "今天截止";
+    return esc(w.deadline) + "（" + text + "）";
+  };
+  const rule = w => w.allow ? "可仅拆外包装" : "须未拆封";
+  const updated = before && after && before.allow !== after.allow;
+  const badge = { expired: "转为超期", restored: "回到期限内" }[transition];
+  return `<div class="return-impact">
+    ${badge ? `<b class="${transition}">${badge}</b> ` : ""}截止日　${date(before)}${transition !== "unchanged" ? " → " + date(after) : "（不变）"}
+    ${updated ? `<small>包装要求　${rule(before)} → ${rule(after)}</small>` : ""}
+  </div>`;
+}
 function impactSummary(data) {
-  return `模拟订单 ${data.rows.length} 笔，变化 ${data.changed} 笔，其中缺少条款 ${data.gaps} 笔、条款冲突 ${data.conflicts} 笔。${coverageSummary(data.coverage)}`;
+  const r = data.returns;
+  const counts = r ? ` 转为超期 ${r.expired} 笔，回到期限内 ${r.restored} 笔，包装要求变化 ${r.packaging_changed} 笔，无法比较 ${r.unknown} 笔。` : "";
+  return `模拟订单 ${data.rows.length} 笔，变化 ${data.changed} 笔，其中缺少条款 ${data.gaps} 笔、条款冲突 ${data.conflicts} 笔。${coverageSummary(data.coverage)}${counts}`;
 }
 function impactPanel(data) {
   const basis = { bought: "购买日", received: "签收日", applied: "申请日" };
@@ -29,10 +48,12 @@ function impactPanel(data) {
     <p>${impactSummary(data)}</p>
     ${coveragePanel(data.coverage)}
     <b>逐笔核对</b>
+    ${data.returns ? "<small>截止当天仍在期限内。退货还须核对商品状态与条款中的其他条件。</small>" : ""}
     ${data.rows.map((r) => `<div class="impact-row">
       <div><b>${esc(r.order)}</b>　${esc(r.date)}</div>
       <span>${ids(r.before)}${r.status === "unchanged" ? "" : " → " + ids(r.after)}</span>
       <strong class="${r.status}">${labels[r.status]}</strong>
+      ${deadlineLine(r.returns)}
     </div>`).join("")}
     <small>缺少条款或同主题冲突时，问答会转人工。预览不会修改数据。</small>
   </div>`;

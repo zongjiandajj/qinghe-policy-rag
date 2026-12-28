@@ -1,6 +1,7 @@
 """Project policy availability between effective dates, independently of order samples."""
 
 from collections import defaultdict
+from datetime import date, timedelta
 
 
 def timeline(before, after, orders):
@@ -62,3 +63,56 @@ def timeline(before, after, orders):
             p["changed"] and not p["sample_count"] for p in periods
         ),
     }
+
+
+def return_window(order, policy):
+    """The demo counts calendar days from receipt, including the last day."""
+    received = date.fromisoformat(order["received"])
+    today = date.fromisoformat(order["applied"])
+    deadline = received + timedelta(days=policy["days"])
+    return dict(
+        policy=policy["id"],
+        received=received.isoformat(),
+        as_of=today.isoformat(),
+        deadline=deadline.isoformat(),
+        days=policy["days"],
+        elapsed=(today - received).days,
+        remaining=(deadline - today).days,
+    )
+
+
+def return_impact(order, before, after):
+    """A missing or ambiguous version cannot support a deadline comparison."""
+
+    def unique(docs):
+        if len(docs) != 1:
+            return None
+        policy = docs[0]
+        return dict(return_window(order, policy), allow=policy["allow"])
+
+    old, new = unique(before), unique(after)
+    result = dict(before=old, after=new, transition="unknown", delta_days=None)
+    if not old or not new:
+        return result
+    delta = new["remaining"] - old["remaining"]
+    if old["remaining"] >= 0 > new["remaining"]:
+        transition = "expired"
+    elif old["remaining"] < 0 <= new["remaining"]:
+        transition = "restored"
+    else:
+        transition = "longer" if delta > 0 else "shorter" if delta < 0 else "unchanged"
+    return dict(result, transition=transition, delta_days=delta)
+
+
+def return_summary(rows):
+    changes = [r["returns"] for r in rows]
+    return dict(
+        expired=sum(c["transition"] == "expired" for c in changes),
+        restored=sum(c["transition"] == "restored" for c in changes),
+        unknown=sum(c["transition"] == "unknown" for c in changes),
+        packaging_changed=sum(
+            c["before"]["allow"] != c["after"]["allow"]
+            for c in changes
+            if c["before"] and c["after"]
+        ),
+    )

@@ -504,6 +504,10 @@ hr {
   font-variant-numeric: tabular-nums;
 }
 .impact-row strong { font-size: 13px; color: var(--green); }
+.return-impact { grid-column: 1 / -1; line-height: 1.7; color: #40574d; }
+.return-impact small { display: block; }
+.return-impact .expired { color: #973809; }
+.return-impact .restored { color: var(--green); }
 .impact-row .gap, .impact-row .conflict { color: #a0440d; }
 .impact-row .unchanged { color: #607068; }
 @media (max-width: 960px) {

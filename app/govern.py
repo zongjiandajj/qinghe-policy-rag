@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import search
 from . import store as db
-from .coverage import timeline
+from .coverage import return_impact, return_summary, timeline
 from .data import ORDERS, TODAY
 
 TOPICS = {
@@ -220,24 +220,27 @@ def impact(key, u):
         if p["size"] and p["size"] != sample["size"]:
             continue
         order = dict(sample, applied=TODAY)
-        before = [d["id"] for d in relevant if db.applicable(d, order)]
-        after = [d["id"] for d in projected if db.applicable(d, order)]
+        original = [d for d in relevant if db.applicable(d, order)]
+        proposed = [d for d in projected if db.applicable(d, order)]
+        before = [d["id"] for d in original]
+        after = [d["id"] for d in proposed]
         status = "unchanged"
         if before != after:
             status = "gap" if not after else "conflict" if len(after) > 1 else "changed"
-        rows.append(
-            dict(
-                order=oid,
-                date=order[p["basis"]],
-                before=before,
-                after=after,
-                status=status,
-            )
+        row = dict(
+            order=oid,
+            date=order[p["basis"]],
+            before=before,
+            after=after,
+            status=status,
         )
+        if p["topic"] == "return":
+            row["returns"] = return_impact(order, original, proposed)
+        rows.append(row)
     coverage = timeline(relevant, projected, rows)
     current = db.identity(u["id"])
     db.require(current["ops"] and db.allowed(current, p))
-    return dict(
+    result = dict(
         coverage=coverage,
         operation=op,
         basis=p["basis"],
@@ -247,6 +250,9 @@ def impact(key, u):
         gaps=sum(r["status"] == "gap" for r in rows),
         conflicts=sum(r["status"] == "conflict" for r in rows),
     )
+    if p["topic"] == "return":
+        result["returns"] = return_summary(rows)
+    return result
 
 
 def change(key, op, u, stamp=None):

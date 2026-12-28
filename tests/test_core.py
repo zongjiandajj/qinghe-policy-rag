@@ -1240,3 +1240,70 @@ def test_parallel_tracking_never_overrides_action_or_changes_policy_topic(client
     assert ask(client, "物流和退款政策是什么")["route"] != "订单"
     assert ask(client, "帮我直接退款，查退款和物流进度")["route"] == "人工"
     assert "签收" in ask(client, "退款前的快递到哪了")["text"]
+
+
+def return_draft(c, days=3, start="2026-12-13", code="01"):
+    body = "签收后 3 天内仅未拆封商品支持无理由退货。拆封后不支持无理由退货，质量问题请转专员核实。"
+    result = upload(
+        c,
+        body.replace(" 3 ", f" {days} "),
+        title="服饰退货",
+        code=code,
+        topic="return",
+        basis="received",
+        start=start,
+        faq="",
+    )
+    assert result.is_success, result.text
+    return result.json()["id"]
+
+
+def test_return_impact_matches_answers_and_withdrawal(client):
+    key = return_draft(client)
+    snapshot = [db.rows(t) for t in (db.policies, db.audit, db.jobs)]
+    preview = impact(client, key)
+    assert snapshot == [db.rows(t) for t in (db.policies, db.audit, db.jobs)]
+    assert preview["returns"] == dict(
+        expired=1, restored=0, packaging_changed=2, unknown=0
+    )
+    rows = {row["order"]: row["returns"] for row in preview["rows"]}
+    assert rows["A101"]["after"]["deadline"] == "2026-12-20"
+    assert rows["A101"]["after"]["remaining"] == 0
+    assert rows["A101"]["transition"] == "shorter"
+    assert rows["A101"]["delta_days"] == -4
+    assert rows["A101"]["before"]["allow"] and not rows["A101"]["after"]["allow"]
+    assert rows["A103"]["transition"] == "expired"
+    assert rows["A103"]["after"]["remaining"] == -1
+    for oid in ("A090", "A104"):
+        assert rows[oid]["before"] == rows[oid]["after"]
+        assert rows[oid]["transition"] == "unchanged"
+    publish(client, key)
+    for oid, delta in rows.items():
+        window = ask(client, "未拆封能退吗", oid)["return_window"]
+        assert window == {k: v for k, v in delta["after"].items() if k != "allow"}
+    withdrawal = impact(client, key)
+    assert withdrawal["returns"]["unknown"] == 2
+    for row in withdrawal["rows"]:
+        if row["status"] == "gap":
+            assert row["returns"]["after"] is None
+            assert row["returns"]["delta_days"] is None
+
+
+def test_return_impact_unknown_and_reopened(client):
+    conflict = impact(client, return_draft(client, code="99"))
+    assert conflict["returns"] == dict(
+        expired=0, restored=0, packaging_changed=0, unknown=2
+    )
+    assert all(
+        r["returns"]["transition"] == "unknown" and r["returns"]["after"] is None
+        for r in conflict["rows"]
+        if r["status"] == "conflict"
+    )
+    longer = impact(client, return_draft(client, 15, "2026-12-08"))
+    assert longer["returns"]["restored"] == 1
+    rows = {row["order"]: row["returns"] for row in longer["rows"]}
+    assert rows["A104"]["transition"] == "restored"
+    assert rows["A101"]["transition"] == "longer"
+    assert rows["A104"]["delta_days"] == 8
+    promo = impact(client, upload(client).json()["id"])
+    assert "returns" not in promo and all("returns" not in r for r in promo["rows"])

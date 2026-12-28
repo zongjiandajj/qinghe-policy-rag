@@ -5,7 +5,7 @@ from difflib import SequenceMatcher
 from . import orders
 from . import store as db
 from .data import TODAY
-from .engine import return_window
+from .coverage import return_window
 from .govern import TOPICS, safe
 
 

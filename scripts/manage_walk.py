@@ -101,5 +101,27 @@ with sync_playwright() as pw:
         p.click("text=" + tab)
         p.wait_for_selector("#results" if tab == "检索与评测" else "#find")
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), tab
+    p.set_viewport_size({"width": 1376, "height": 940})
+    p.select_option("#upload select[name=topic]", "return")
+    p.fill("#upload input[name=code]", "01")
+    p.fill("#upload input[name=title]", "服饰退货条件调整")
+    p.select_option("#upload select[name=basis]", "received")
+    p.set_input_files("input[type=file]", "examples/退货政策示例.md")
+    p.click("text=解析并预览")
+    p.click("button[data-impact=A-WEAR-01-v3]")
+    p.wait_for_selector(".return-impact")
+    assert p.locator(".return-impact").count() == 4
+    assert p.locator(".return-impact .expired").count() == 1
+    assert "转为超期 1 笔" in p.inner_text(".impact")
+    for width in [1376, 390, 320]:
+        p.set_viewport_size({"width": width, "height": 940})
+        last_day = p.locator(".impact-row").filter(has_text="A101")
+        expired = p.locator(".impact-row").filter(has_text="A103")
+        assert "2026-12-20（今天截止）" in last_day.inner_text()
+        assert "2026-12-19（超期 1 天）" in expired.inner_text()
+        assert "可仅拆外包装 → 须未拆封" in expired.inner_text()
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
+        if width == 1376:
+            p.locator(".impact").screenshot(path=out / "return-impact.png")
     assert not errors, errors
     browser.close()

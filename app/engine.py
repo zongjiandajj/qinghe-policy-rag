@@ -3,12 +3,12 @@ import os
 import re
 import time
 import uuid
-from datetime import date, timedelta
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import orders, search
 from . import store as db
+from .coverage import return_window
 from .data import ORDERS, TODAY
 
 # Match a negated phrase as a whole so “没拆封” never counts as “拆封”.
@@ -99,22 +99,6 @@ USED = re.compile(
 
 def used_item(q):
     return bool(USED.search(NOT_USED.sub(" ", q)))
-
-
-def return_window(order, policy):
-    """The demo counts calendar days from receipt, including the last day."""
-    received = date.fromisoformat(order["received"])
-    today = date.fromisoformat(order["applied"])
-    deadline = received + timedelta(days=policy["days"])
-    return dict(
-        policy=policy["id"],
-        received=received.isoformat(),
-        as_of=today.isoformat(),
-        deadline=deadline.isoformat(),
-        days=policy["days"],
-        elapsed=(today - received).days,
-        remaining=(deadline - today).days,
-    )
 
 
 def action(q, o, parents):
