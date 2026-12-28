@@ -1183,3 +1183,60 @@ def test_candidate_budget_treats_partial_coverage_as_incomplete():
     assert values[0] == dict(k=1, selected=1, matched=1, complete=0)
     assert values[2] == dict(k=3, selected=3, matched=2, complete=1)
     assert values[-1] == dict(k=5, selected=3, matched=2, complete=1)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "我的退款和物流进度",
+        "物流、退款分别到哪了",
+        "查下退款跟快递的状态",
+        "查物流和退款的进度",
+    ],
+)
+def test_shared_tracking_phrase_and_remaining_question(client, monkeypatch, question):
+    def no_policy(*args):
+        pytest.fail("状态查询不查政策库")
+
+    monkeypatch.setattr(db, "snapshot", no_policy)
+    result = ask(client, question)
+    assert result["choices"] == ["退款进度", "物流进度"]
+    first = ask(client, "先看退款", "")
+    assert first["next_query"] == "物流进度" and "审核中" in first["text"]
+    assert "签收" not in first["text"] and not first["refs"]
+    second = ask(client, "另一项呢？", "")
+    assert "签收" in second["text"] and second["order"] == "A101"
+    assert second["trace"]["question"] == "物流进度" and "next_query" not in second
+    assert not any(second["trace"]["calls"].values())
+    assert ask(client, "另一项呢", "")["route"] != "订单"
+
+
+def test_tracking_remaining_query_is_bound_to_scope_and_session(client):
+    ask(client, "我的退款到账了吗，快递到哪了")
+    first = ask(client, "物流")
+    assert first["next_query"] == "退款进度"
+    assert ask(client, "另一个呢", "", session="unrelated")["route"] != "订单"
+    assert ask(client, "另一个呢", "A103")["route"] != "订单"
+    assert ask(client, "另一项呢", "A101")["route"] != "订单"
+    ask(client, "物流和退款进度")
+    ask(client, "先看物流")
+    assert "审核中" in ask(client, "那另一个呢？", "")["text"]
+    ask(client, "物流和退款进度")
+    ask(client, "先看退款")
+    ask(client, "退货运费谁出")
+    assert ask(client, "另一项呢", "")["route"] != "订单"
+
+
+def test_missing_tracking_value_keeps_other_read_only_option(client):
+    assert "choices" in ask(client, "物流和退款进度", "A102")
+    missing = ask(client, "退款进度", "A102")
+    assert missing["route"] == "人工" and missing["next_query"] == "物流进度"
+    answer = ask(client, "另一项呢", "A102")
+    assert answer["route"] == "订单" and "签收" in answer["text"]
+    assert "next_query" not in answer
+
+
+def test_parallel_tracking_never_overrides_action_or_changes_policy_topic(client):
+    assert ask(client, "物流和退款政策是什么")["route"] != "订单"
+    assert ask(client, "帮我直接退款，查退款和物流进度")["route"] == "人工"
+    assert "签收" in ask(client, "退款前的快递到哪了")["text"]

@@ -11,7 +11,6 @@ from . import orders, search
 from . import store as db
 from .data import ORDERS, TODAY
 
-
 # Match a negated phrase as a whole so “没拆封” never counts as “拆封”.
 PACKAGING = re.compile(
     r"(?P<closed>(?:还没(?:有)?|没(?:有)?|尚未|未)(?:拆封|拆开|开封|打开|撕开|拆|开过)(?:过|了)?)"
@@ -220,20 +219,18 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             orders.resolve(u, code)
     multiple = len(set(typed)) > 1
     oid = "" if multiple else (typed[0] if typed else a.order)
-    # Only the immediately pending read-only status choice can supply an order.
+    # Never apply a pending choice to another order, session or shop.
+    remaining = ""
     if (
-        prev.get("pending") == "tracking"
-        and prev.get("order")
+        prev.get("order")
         and (prev["shop"], prev["cat"]) == (a.shop, a.cat)
         and (not oid or oid == prev["order"])
     ):
-        choice = re.fullmatch(
-            r"(?:先)?(?:查询|查|看)?(退款|物流|快递)(?:进度)?[。？！?! ]*", q
-        )
+        choice = orders.tracking_choice(q, prev.get("pending"))
         if choice:
             oid = prev["order"]
             orders.resolve(u, oid)
-            q = "退款进度" if choice[1] == "退款" else "物流进度"
+            q, remaining = choice
     # Keep the intent for a new order but never carry over the old item's state.
     switched = bool(prev.get("order") and oid and oid != prev["order"])
     follow = followup(q) or (
@@ -320,6 +317,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         if multiple:
             for code in choices:
                 orders.resolve(current, code)
+        if pending in orders.TRACKING_OPTIONS and not replaying:
+            r["next_query"] = pending
         if choices and not replaying:
             r["choices"] = list(choices)
         if not replaying:
@@ -388,11 +387,18 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             return done(
                 "追问",
                 "请问先查询退款进度还是物流进度？",
-                choices=("退款进度", "物流进度"),
+                choices=orders.TRACKING_OPTIONS,
                 pending="tracking",
             )
         result = orders.progress(u, oid, q)
-        return done("订单", result) if result else human("模拟订单系统未查到进度")
+        if result:
+            return done("订单", result, pending=remaining)
+        return done(
+            "人工",
+            "暂时无法确认，请转交专员核实。",
+            why="模拟订单系统未查到进度",
+            pending=remaining,
+        )
     if len(set(sizes)) > 1:
         return done("追问", "请一次确认一个商品规格。")
     if sizes and sizes[-1] != o["size"]:

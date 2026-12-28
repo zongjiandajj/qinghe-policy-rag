@@ -85,6 +85,19 @@ with TestClient(app) as c:
     db.cache.expire_answers()
     assert c.post("/api/replay/" + cached[-1]).raise_for_status().json()["after"]["route"] == "FAQ"
     assert session_keys() == keys and ask()["route"] == "FAQ"
+    def status(question, order=""):
+        return c.post("/api/ask", json={"q": question, "order": order}).raise_for_status().json()
+
+    assert status("退款和快递进度", "A101")["choices"] == ["退款进度", "物流进度"]
+    first = status("先查退款")
+    assert first["next_query"] == "物流进度" and "审核中" in first["text"]
+    c.headers["authorization"] = c.post("/api/login/ops").raise_for_status().json()["token"]
+    assert status("另一项呢")["route"] != "订单"
+    c.headers["authorization"] = first_token
+    assert "签收" in status("另一项呢")["text"]
+    assert status("另一项呢")["route"] != "订单"
+    print("PASS Redis: pending order choice scoped to login, consumed by next turn")
+
     key = "A-WEAR-02-v1"
     impact = c.get("/api/impact/" + key).raise_for_status().json()
     assert impact["gaps"] == 4

@@ -160,7 +160,7 @@ function returnWindow(w) {
   </section>`;
 }
 function clearChoices() {
-  $("feed").querySelectorAll(".choices").forEach(el => el.remove());
+  $("feed").querySelectorAll(".choices, .tracking-next").forEach(el => el.remove());
 }
 async function send(q, preserveDraft = false) {
   if (!q.trim() || $("send").disabled) return;
@@ -195,6 +195,8 @@ async function send(q, preserveDraft = false) {
         (r.choices?.length ? '<div class="choices">' +
           r.choices.map(c => '<button type="button" data-choice="' + esc(c) + '">' +
             esc(c) + '</button>').join("") + '</div>' : "") +
+        (r.next_query ? '<div class="tracking-next"><button type="button" data-choice="' +
+          esc(r.next_query) + '">继续查' + esc(r.next_query) + ' →</button></div>' : "") +
         returnWindow(r.return_window) +
         r.refs
           .map(
