@@ -1307,3 +1307,55 @@ def test_return_impact_unknown_and_reopened(client):
     assert rows["A104"]["delta_days"] == 8
     promo = impact(client, upload(client).json()["id"])
     assert "returns" not in promo and all("returns" not in r for r in promo["rows"])
+
+
+@pytest.mark.parametrize(
+    "question,fragment,status",
+    [
+        ("A101 快递到哪了，拆封了还能退吗？", "拆封了还能退吗", "签收"),
+        ("拆封了还能退吗？我的退款到账了吗", "拆封了还能退吗", "审核中"),
+        ("我的物流进度；退货运费谁承担", "退货运费谁承担", "签收"),
+        ("退货运费谁承担，查下退款进度", "退货运费谁承担", "审核中"),
+    ],
+)
+def test_mixed_status_and_policy_do_not_lose_the_second_question(
+    client, question, fragment, status
+):
+    first = ask(client, question)
+    assert first["route"] == "订单" and status in first["text"]
+    assert not first["refs"] and not any(first["trace"]["calls"].values())
+    assert first["next_query"] == fragment and first["next_kind"] == "policy"
+    result = ask(client, "另一项呢", "")
+    assert result["order"] == "A101" and result["refs"]
+    assert result["trace"]["question"] == fragment and "next_query" not in result
+    assert result["refs"][0]["id"] == (
+        "A-WEAR-02-v1" if "运费" in fragment else "A-WEAR-01-v2"
+    )
+    assert not ask(client, "另一项呢", "")["refs"]
+
+
+def test_mixed_policy_requires_current_authority_and_current_version(client):
+    q = "我的退款到账了吗？退货运费谁承担"
+    first = ask(client, q)
+    assert not ask(client, "另一项呢", "", session="other")["refs"]
+    client.post("/api/withdraw/A-WEAR-02-v1").raise_for_status()
+    answer = ask(client, first["next_query"], "")
+    assert answer["order"] == "A101"
+    assert answer["route"] == "人工" and not answer["refs"]
+    assert answer["reason"] == "缺少适用条款"
+    ask(client, "快递到哪了？拆封了还能退吗")
+    assert not ask(client, "另一项呢", "A103")["refs"]
+    assert not ask(client, "另一项呢", "")["order"]
+
+
+def test_mixed_policy_keeps_item_state_and_manual_review(client):
+    q = "快递到哪了？已经洗了，拆封还能退吗"
+    assert ask(client, q)["next_query"] == "已经洗了，拆封还能退吗"
+    result = ask(client, "另一项呢", "")
+    assert result["route"] == "人工" and "可申请" not in result["text"]
+    assert ask(client, "物流进度，商品破损了能退吗")["route"] == "人工"
+    first = ask(client, "我的退款到账了吗？未拆封能退吗", "A102")
+    assert first["route"] == "人工" and first["next_query"] == "未拆封能退吗"
+    assert ask(client, "另一项呢", "A102")["order"] == "A102"
+    for plain in ["我的退款到账了吗", "退款前的快递到哪了", "快递到哪了，谢谢"]:
+        assert "next_query" not in ask(client, plain)

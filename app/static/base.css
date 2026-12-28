@@ -629,3 +629,5 @@ summary.rank-line b::before { content:"＋ "; color:var(--green); }
 @media(max-width: 650px) {
   .budget-pair { grid-template-columns: minmax(0,1fr); }
 }
+
+.tracking-next button { max-width:100%; white-space:normal; overflow-wrap:anywhere; text-align:left; }

@@ -196,7 +196,8 @@ async function send(q, preserveDraft = false) {
           r.choices.map(c => '<button type="button" data-choice="' + esc(c) + '">' +
             esc(c) + '</button>').join("") + '</div>' : "") +
         (r.next_query ? '<div class="tracking-next"><button type="button" data-choice="' +
-          esc(r.next_query) + '">继续查' + esc(r.next_query) + ' →</button></div>' : "") +
+          esc(r.next_query) + '">'
+          + (r.next_kind === "policy" ? "继续问 · " : "继续查") + esc(r.next_query) + ' →</button></div>' : "") +
         returnWindow(r.return_window) +
         r.refs
           .map(

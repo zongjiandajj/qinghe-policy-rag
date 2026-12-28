@@ -98,10 +98,19 @@ with TestClient(app) as c:
     assert status("另一项呢")["route"] != "订单"
     print("PASS Redis: pending order choice scoped to login, consumed by next turn")
 
+    mixed = status("快递到哪了？退货运费谁承担", "A101")
+    assert mixed["next_query"] == "退货运费谁承担" and not mixed["refs"]
+    c.headers["authorization"] = c.post("/api/login/ops").raise_for_status().json()["token"]
+    assert not status("另一项呢")["refs"]
+    c.headers["authorization"] = first_token
     key = "A-WEAR-02-v1"
     impact = c.get("/api/impact/" + key).raise_for_status().json()
     assert impact["gaps"] == 4
     c.post("/api/withdraw/" + key, headers={"X-Policy-Snapshot": impact["stamp"]}).raise_for_status()
+    policy = status("另一项呢")
+    assert policy["order"] == "A101" and policy["reason"] == "缺少适用条款"
+    assert not policy["refs"] and policy["route"] == "人工"
+    print("PASS Redis: mixed follow-up rechecks MySQL version after withdrawal")
     trial = c.post("/api/replay/" + cached[-1]).raise_for_status().json()
     assert trial["after"]["route"] == "人工"
     assert trial["changes"] == {"added": [], "removed": [key], "answer": "changed"}

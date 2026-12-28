@@ -87,6 +87,14 @@ def topics(q):
     return found
 
 
+def policy_remainder(q):
+    rest = orders.separate_progress(q)
+    if not rest or len(rest) > 120 or followup(rest):
+        return ""
+    wants = topics(rest)
+    return rest if wants and "tracking" not in wants else ""
+
+
 # Keep each negation tied to its verb. “没洗过，但穿了一天” still needs review.
 NOT_USED = re.compile(
     r"(?:还没(?:有)?|没(?:有)?|未|从未|尚未)(?:穿洗|穿过?|洗过?|下过?水|剪(?:掉|过)?(?:吊牌|标)?)"
@@ -197,7 +205,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
     db.require(db.allowed(u, dict(shop=a.shop, cat=a.cat)))
     sess = "session:" + db.digest([u, login_scope, a.session])
     prev = {} if replaying else session_context(db.cache.read(sess))
-    typed = re.findall(r"(?<![A-Z0-9])[AB]\d{3,}(?!\d)", q.upper())
+    typed = orders.ORDER_ID.findall(q.upper())
     for code in typed + [a.order]:
         if code:
             orders.resolve(u, code)
@@ -211,6 +219,10 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         and (not oid or oid == prev["order"])
     ):
         choice = orders.tracking_choice(q, prev.get("pending"))
+        if prev.get("pending") == "policy":
+            rest = policy_remainder(prev["q"])
+            if rest and (q == rest or orders.CONTINUE.fullmatch(q)):
+                choice = (rest, "")
         if choice:
             oid = prev["order"]
             orders.resolve(u, oid)
@@ -233,7 +245,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
                 prior += "能退吗？"
         if SIZE.search(q):
             prior = SIZE.sub("", prior)
-        q = (prior + " " + re.sub("[ABab][0-9]+", "", q)).strip()
+        q = (prior + " " + orders.ORDER_ID.sub("", q)).strip()
         oid = oid or prev.get("order", "")
         db.require(len(q) <= 450, "请重新描述本次问题", 422)
         if oid:
@@ -301,12 +313,14 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         if multiple:
             for code in choices:
                 orders.resolve(current, code)
+        if pending == "policy" and not replaying:
+            r.update(next_query=policy_remainder(q), next_kind="policy")
         if pending in orders.TRACKING_OPTIONS and not replaying:
             r["next_query"] = pending
         if choices and not replaying:
             r["choices"] = list(choices)
         if not replaying:
-            context_q = re.sub("[ABab][0-9]+", "", q)
+            context_q = orders.ORDER_ID.sub("", q)
             if multiple:
                 # An attribute in a multi-order request may describe another item.
                 context_q = SIZE.sub("", PACKAGING.sub("", context_q))
@@ -374,6 +388,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
                 choices=orders.TRACKING_OPTIONS,
                 pending="tracking",
             )
+        if policy_remainder(q):
+            remaining = "policy"
         result = orders.progress(u, oid, q)
         if result:
             return done("订单", result, pending=remaining)

@@ -124,6 +124,22 @@ with sync_playwright() as pw:
     assert page.locator("nav button:visible").count() == 1
     page.set_viewport_size({"width": 390, "height": 844})
     page.select_option("#order", "A101")
+    send("快递到哪了，拆封了还能退吗？", "已签收")
+    expect(page.locator(".tracking-next")).to_contain_text("继续问 · 拆封了还能退吗")
+    assert not page.locator(".bubble").last.locator(".ref").count()
+    page.screenshot(path=out / "progress-policy.png", full_page=True)
+    page.fill("#q", "保留草稿")
+    page.click(".tracking-next button")
+    expect(page.locator(".bubble").last).to_contain_text("吊牌")
+    expect(page.locator(".bubble").last.locator(".window")).to_contain_text(
+        "距截止 4 天"
+    )
+    expect(page.locator("#q")).to_have_value("保留草稿")
+    expect(page.locator(".tracking-next")).to_have_count(0)
+    page.set_viewport_size({"width": 320, "height": 760})
+    send("快递到哪了，" + "A" * 72 + "拆封还能退吗", "继续问")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.set_viewport_size({"width": 390, "height": 844})
     send("我的退款和物流进度", "先查询")
     expect(page.locator(".choices button")).to_have_count(2)
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
