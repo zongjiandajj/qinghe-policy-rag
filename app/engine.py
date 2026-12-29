@@ -21,6 +21,10 @@ PACKAGING = re.compile(
     r"|(?:已经|已)?(?:拆封|拆开|开封|打开|撕开|拆了|(?:盒子|外盒|包装|封条|袋子)(?:撕掉|拆掉|开过|撕了))(?:过|了)?"
 )
 SIZE = re.compile("大号|小号|标准装")
+EXCHANGE_TARGET = re.compile(r"换(?:成|为|个|一件|一个|件)?(大号|小号|标准装)")
+EXPLICIT_RETURN = re.compile(
+    r"无理由|退换|(?:能否退|能退|可退|可以退|想退)(?!款|钱)|退不退|退货|退掉|退回|反悔"
+)
 
 
 def packaging_states(q):
@@ -76,7 +80,7 @@ def topics(q):
             "胸围|衣长|尺寸|规格|净含量|容量|(?:多少|几)毫升|肩.{0,4}下摆.{0,3}(?:多长|长度)",
         ),
         ("refund", "退款|到账|钱.{0,6}回.{0,3}卡|售后审核.{0,12}卡.{0,6}几天"),
-        ("replace", "换货|换码|换一"),
+        ("replace", "换货|换码|换一|换[大小]一码|" + EXCHANGE_TARGET.pattern),
         (
             "return",
             "拆封|无理由|包装|打开袋子|(?:能否退|能退|可退|可以退|想退)(?!款|钱)|退不退|退货|退掉|退回|吊牌|穿洗|(?:盒子|外盒|封条|袋子).{0,8}反悔",
@@ -84,6 +88,9 @@ def topics(q):
     ]:
         if re.search(pat, q):
             found.append(key)
+    # Packaging and tag descriptions can qualify an exchange alone.
+    if "replace" in found and "return" in found and not EXPLICIT_RETURN.search(q):
+        found.remove("return")
     if (
         "freight" in found
         and "return" in found
@@ -131,6 +138,8 @@ def multi_order_intent(q, wants):
     """Do not assign one order's details or requested action to another."""
     if SPECIAL_CASE.search(q) or len(wants) != 1:
         return ""
+    if "replace" in wants:
+        return ""
     if wants == ["return"]:
         return "这单能退吗？"
     if wants == ["tracking"]:
@@ -141,9 +150,21 @@ def multi_order_intent(q, wants):
     return SIZE.sub("", without_packaging(orders.ORDER_ID.sub("", q))).strip()
 
 
+def exchange_needs_review(q):
+    stated = re.sub(rf"{NEGATIVE}(?:试用|使用|用)过?", " ", q)
+    return used_item(q) or bool(
+        re.search(
+            r"包装(?:已经|已)?(?:丢|没了|不完整|扔|遗失)|已(?:经)?使用|(?:使用|试用|用)(?:了|过)",
+            stated,
+        )
+    )
+
+
 def action(q, o, parents):
     reply = []
     for p in parents:
+        if p["topic"] == "replace" and exchange_needs_review(q):
+            return None
         if p["topic"] != "return":
             reply.append(p["body"])
             continue
@@ -308,10 +329,12 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         db.require(
             (o["shop"], o["cat"]) == (a.shop, a.cat), "订单和店铺类目不匹配", 403
         )
-    sizes = SIZE.findall(q)
+    wants = topics(q)
+    targets = EXCHANGE_TARGET.findall(q) if "replace" in wants else []
+    # Keep original SKU filters even when a different size is requested.
+    sizes = SIZE.findall(EXCHANGE_TARGET.sub("", q) if targets else q)
     if sizes and not oid:
         o["size"] = sizes[-1]
-    wants = topics(q)
     t.update(
         question=q,
         order=oid,
@@ -430,7 +453,11 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         return done("追问", "请一次核对一笔订单，先提供一个订单号。", choices=choices)
     if re.search("另(?:一)?(?:个包裹|笔订单|单货)", q):
         return done("追问", "涉及不同订单，请分别提供订单号和对应问题。")
-    if not wants or SPECIAL_CASE.search(q) or re.search("已使用|用过了", q):
+    if (
+        not wants
+        or SPECIAL_CASE.search(q)
+        or ("replace" not in wants and re.search("已使用|用过了", q))
+    ):
         return human("需要核实诉求或人工处理")
     if not oid and any(x in wants for x in ("return", "tracking", "replace")):
         return done("追问", "请提供订单号，我来核对店铺、商品和签收时间。")
@@ -459,6 +486,16 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             why="模拟订单系统未查到进度",
             pending=remaining,
         )
+    if targets and (
+        len(targets) != 1
+        or "product" in wants
+        or targets[0] not in ("大号", "小号")
+        or o["cat"] != "wear"
+        or re.search(r"(?:或|还是|或者|、)(?:大号|小号|标准装)", q)
+    ):
+        return done("追问", "请分别确认原订单规格和想换的尺码，库存需另行核实。")
+    if "replace" in wants and len(packaging_states(q)) > 1:
+        return done("追问", "请先确认换货商品的包装状态。")
     if len(set(sizes)) > 1:
         return done("追问", "请一次确认一个商品规格。")
     if sizes and sizes[-1] != o["size"]:

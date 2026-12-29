@@ -1582,3 +1582,57 @@ def test_new_tracking_request_abandons_previous_policy(client):
     assert ask(client, "物流进度，拆封了还能退吗")["next_kind"] == "policy"
     assert "next_query" not in ask(client, "退款进度")
     assert not ask(client, "另一项呢", "")["refs"]
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "大号太大，能换成小号吗",
+        "未拆封，想换小号",
+        "包装完整，没穿过，能换一件小号吗",
+        "我想把大号换成小号，还有库存吗",
+        "吊牌还在，能换个小号吗",
+        "没用过，能换码吗",
+    ],
+)
+def test_exchange_target_is_not_the_original_size(client, q):
+    res = ask(client, q)
+    assert res["route"] == "RAG" and res["trace"]["topics"] == ["replace"]
+    assert res["trace"]["filters"]["size"] == "大号"
+    assert [r["id"] for r in res["refs"]] == ["A-WEAR-06-v1"]
+    assert "库存" in res["text"] and "有货" not in res["text"]
+    assert "return_window" not in res and "可申请退货" not in res["text"]
+    assert ask(client, q)["route"] == "缓存"
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "穿过了，能换小号吗",
+        "洗过了还能换码吗",
+        "吊牌剪了，能换一件吗",
+        "包装丢了，想换货",
+        "用了两天，能换大一码吗",
+        "已使用，能换货吗",
+        "没使用过，但穿了一天，能换货吗",
+    ],
+)
+def test_exchange_condition_needs_review(client, q):
+    result = ask(client, q)
+    assert result["route"] == "人工" and result["reason"] == "商品状态待核实"
+    assert "可申请" not in result["text"]
+    assert result["refs"][0]["id"] == "A-WEAR-06-v1"
+
+
+def test_exchange_still_checks_original_order_and_other_intents(client):
+    assert ask(client, "包装未拆封，又说已拆封，能换货吗")["route"] == "追问"
+    assert ask(client, "小号换成大号可以吗")["route"] == "追问"
+    assert ask(client, "能换小号吗", "")["route"] == "追问"
+    assert ask(client, "能换成小号吗", "A102")["route"] == "追问"
+    assert ask(client, "可以换成小号或大号吗")["route"] == "追问"
+    assert ask(client, "大号换成小号，小号胸围是多少")["route"] == "追问"
+    both = ask(client, "未拆封可以退货或者换货吗")
+    assert set(both["trace"]["topics"]) == {"return", "replace"}
+    assert len(both["refs"]) == 2
+    assert ask(client, "能换小号吗", "A103")["trace"]["filters"]["size"] == "小号"
+    assert ask(client, "A101大号换成小号，A103换成大号", "")["route"] == "追问"
