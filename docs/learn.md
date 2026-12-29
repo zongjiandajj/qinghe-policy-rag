@@ -8,24 +8,24 @@
 
 | 步骤 | 真实输入和输出 | 源码 |
 |---|---|---|
-| 登录和鉴权 | 运营演示身份 ops。服务端把登录令牌解析成用户 ID，再从 permissions 查询四个店铺与类目组合 | [main.py:43](../app/main.py#L43)、[store.py:87](../app/store.py#L87) |
-| 第一轮 | POST /api/ask，q 为“这单拆封了还能退吗？”，未选订单。Pydantic 默认店铺 A、类目 wear，识别退货主题 | [main.py:112](../app/main.py#L112)、[engine.py:37](../app/engine.py#L37)、[engine.py:201](../app/engine.py#L201) |
-| 追问 | 当前 Redis 按身份、权限、本次登录及会话摘要保存问题。订单为空，返回“请提供订单号，我来核对店铺、商品和签收时间。”，审计 ID 为 3091a4c2eafb，向量、重排、生成模型均调用 0 次 | [engine.py:215](../app/engine.py#L215)、[engine.py:326](../app/engine.py#L326)、[engine.py:379](../app/engine.py#L379) |
-| 第二轮 | 相同会话只发送 A101。通过服务端订单检查，恢复原问句，输入变成原问题加已核验订单，审计 ID 为 94392df3cc01 | [orders.py:9](../app/orders.py#L9)、[engine.py:245](../app/engine.py#L245) |
+| 登录和鉴权 | 运营演示身份 ops。服务端把登录令牌解析成用户 ID，再从 permissions 查询四个店铺与类目组合 | [main.user](../app/main.py#L43)、[store.identity](../app/store.py#L87) |
+| 第一轮 | POST /api/ask，q 为“这单拆封了还能退吗？”，未选订单。Pydantic 默认店铺 A、类目 wear，识别退货主题 | [main.ask](../app/main.py#L112)、[engine.topics](../app/engine.py#L62)、[engine.ask](../app/engine.py#L278) |
+| 追问 | 当前 Redis 按身份、权限、本次登录及会话摘要保存问题。订单为空，返回“请提供订单号，我来核对店铺、商品和签收时间。”，审计 ID 为 3091a4c2eafb，向量、重排、生成模型均调用 0 次 | [会话键](../app/engine.py#L292)、[保存会话](../app/engine.py#L467)、[追问订单号](../app/engine.py#L538) |
+| 第二轮 | 相同会话只发送 A101。通过服务端订单检查，恢复原问句，输入变成原问题加已核验订单，审计 ID 为 94392df3cc01 | [orders.resolve](../app/orders.py#L9)、[恢复上下文](../app/engine.py#L349) |
 
 A101 来自[只读模拟订单](../app/data.py)，商品为云棉衬衫大号，购买日 2026-12-15，签收日 2026-12-17。演示业务日固定在 2026-12-20。向量模型无需猜测签收天数。
 
 ## 2　先确定允许查哪些记录
 
-[store.py:98](../app/store.py#L98) 对政策逐条核对状态、店铺、类目、规格和生效区间。退货条款 basis 为 received，按签收日比较。A-WEAR-01-v1 截至 12 月 1 日前，v2 从 12 月 1 日生效。订单签收日在新区间内，小号规格、另一店及个护政策也都排除。此次白名单还剩 9 个父条款，完整表达式见原始数据中的 filter_expr。
+[store.applicable](../app/store.py#L98) 对政策逐条核对状态、店铺、类目、规格和生效区间。退货条款 basis 为 received，按签收日比较。A-WEAR-01-v1 截至 12 月 1 日前，v2 从 12 月 1 日生效。订单签收日在新区间内，小号规格、另一店及个护政策也都排除。此次白名单还剩 9 个父条款，完整表达式见原始数据中的 filter_expr。
 
-[engine.py:426](../app/engine.py#L426) 取快照并记录摘要。系统已按主题知道要核对退货政策，还会要求检索确实找回它。这是一套规则与检索结合的小规模系统，只有一个主题和一条有效政策时，也不能绕过证据门槛。
+[适用政策快照](../app/engine.py#L604) 取快照并记录摘要。系统已按主题知道要核对退货政策，还会要求检索确实找回它。这是一套规则与检索结合的小规模系统，只有一个主题和一条有效政策时，也不能绕过证据门槛。
 
 ## 3　看候选如何变化
 
-[search.py:29](../app/search.py#L29) 的 jieba 与 BM25 给出 6 个 FAQ 候选。最高分 1.23741 对应优惠券，第二名 1.12981 对应退货运费。没有标准问法与原问题规范化后全等，不能直接引用它们。
+[search.faq](../app/search.py#L29) 的 jieba 与 BM25 给出 6 个 FAQ 候选。最高分 1.23741 对应优惠券，第二名 1.12981 对应退货运费。没有标准问法与原问题规范化后全等，不能直接引用它们。
 
-[vector.py:67](../app/vector.py#L67) 将问题编码成 1024 维稠密向量与按 token ID 索引的学习型稀疏权重。[vector.py:98](../app/vector.py#L98) 把同一个白名单传给两路。为了展示分数，先分别查询，再调用 Milvus hybrid_search 和 WeightedRanker。共 3 次向量库请求，1 次批量交叉重排。
+[vector.encode](../app/vector.py#L67) 将问题编码成 1024 维稠密向量与按 token ID 索引的学习型稀疏权重。[vector.rank](../app/vector.py#L98) 把同一个白名单传给两路。为了展示分数，先分别查询，再调用 Milvus hybrid_search 和 WeightedRanker。共 3 次向量库请求，1 次批量交叉重排。
 
 | 阶段 | 实际数量 | 拆封例外 A-WEAR-01-v2#2 | 退货期限 A-WEAR-01-v2#1 |
 |---|---:|---|---|
@@ -34,7 +34,7 @@ A101 来自[只读模拟订单](../app/data.py)，商品为云棉衬衫大号，
 | 融合，权重 0.6 / 0.4 | 10 | 第 1，0.629449 | 第 4，0.615922 |
 | CrossEncoder | 10 | 第 1，−0.095559 | 第 3，−3.687608 |
 
-各阶段分数使用不同尺度，只在同一列排名阶段内比较。重排分数是模型原始输出，负数也可以排第一。第二名 A-WEAR-05-v1#1 是一般退款时效，与当前退货资格无关。[engine.py:479](../app/engine.py#L479) 将子片段去重为 6 个父条款。目标父条款排第一，拿回全文，保留期限和拆封例外。
+各阶段分数使用不同尺度，只在同一列排名阶段内比较。重排分数是模型原始输出，负数也可以排第一。第二名 A-WEAR-05-v1#1 是一般退款时效，与当前退货资格无关。[父条款去重](../app/engine.py#L657) 将子片段去重为 6 个父条款。目标父条款排第一，拿回全文，保留期限和拆封例外。
 
 ## 4　最后一关是权威复查
 
@@ -42,7 +42,7 @@ MySQL 的 policies 表中，A-WEAR-01-v2 为 live，days=7，allow=true。outbox
 
 > 签收后 7 天内支持无理由退货。仅拆外包装可以退，吊牌须完整，商品须未穿洗。
 
-[engine.py:121](../app/engine.py#L121) 算出 3 天，保留尚需确认的条件。[engine.py:145](../app/engine.py#L145) 在本次离线模式下返回结构化结论和引用，语言模型调用 0 次。[engine.py:280](../app/engine.py#L280) 再查身份和 SQL 版本摘要，将 verified 限定为 A-WEAR-01-v2，写缓存，并在 [engine.py:355](../app/engine.py#L355) 写 audit。脚本对比了 audit.trace 和响应 trace，点击[来源接口](../app/main.py#L118)得到的条款也和 MySQL 记录完全一致。
+[engine.action](../app/engine.py#L175) 算出 3 天，保留尚需确认的条件。[engine.generate](../app/engine.py#L219) 在本次离线模式下返回结构化结论和引用，语言模型调用 0 次。[权威复查](../app/engine.py#L423) 再查身份和 SQL 版本摘要，将 verified 限定为 A-WEAR-01-v2，写缓存，并在 [记录审计](../app/engine.py#L506) 写 audit。脚本对比了 audit.trace 和响应 trace，历史脚本通过 [main.source](../app/main.py#L130) 读取的条款与 MySQL 记录一致。当前问答台通过 [main.citation](../app/main.py#L124) 按原回答重新核对登录、订单和适用版本。
 
 > 已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。
 
@@ -51,6 +51,6 @@ MySQL 的 policies 表中，A-WEAR-01-v2 为 live，days=7，allow=true。outbox
 ## 5　按这个顺序自己练习
 
 1. 先把订单换成 A090、A104、A102、B201，预测哪个字段改变结果。再对照[业务实测](results/business.json)。
-2. 问“退货运费谁承担”，在评测台查看 calls。第二次命中缓存时，找出 [engine.py:456](../app/engine.py#L456) 和最后一次权威复查各负责什么。
-3. 沿 [govern.py:252](../app/govern.py#L252) 的事务写入和 [govern.py:287](../app/govern.py#L287) 的任务补偿，解释[暂停同步记录](results/withdraw.json)里为什么还能查到两个向量、却已无法引用。
-4. 打开[评测代码](../app/eval.py#L92)，用一道双证据题手算只找到其中一条时的 Recall@5 与 Hit@5，然后对比[口语失败样例](results/handoffs.json)。想一想为什么旧版检索第一名正确仍然会转人工。再查看[新版分流回放](results/routes-after.json)，找出系统在哪一步识别了口语中的拆封与反悔。
+2. 问“退货运费谁承担”，在评测台查看 calls。第二次命中缓存时，找出 [读取缓存](../app/engine.py#L634) 和最后一次权威复查各负责什么。
+3. 沿 [govern.change](../app/govern.py#L265) 的事务写入和 [govern.process](../app/govern.py#L300) 的任务补偿，解释[暂停同步记录](results/withdraw.json)里为什么还能查到两个向量、却已无法引用。
+4. 打开[eval.score](../app/eval.py#L92)，用一道双证据题手算只找到其中一条时的 Recall@5 与 Hit@5，然后对比[口语失败样例](results/handoffs.json)。想一想为什么旧版检索第一名正确仍然会转人工。再查看[新版分流回放](results/routes-after.json)，找出系统在哪一步识别了口语中的拆封与反悔。

@@ -24,7 +24,7 @@
 | A104 | 12 月 10 日 | v2 · 7 天 | 12 月 17 日 | 已超期 3 天 |
 | A101 | 12 月 17 日 | v2 · 7 天 | 12 月 24 日 | 距截止 4 天 |
 
-[桌面截图](screens/return-window.png) · [窄屏截图](screens/window-mobile.png) · [日期计算](../app/engine.py#L105)
+[桌面截图](screens/return-window.png) · [窄屏截图](screens/window-mobile.png) · [coverage.return_window](../app/coverage.py#L68)
 
 时间范围与商品资格分开判断。B201 同样签收了 3 天，所属店铺只允许未拆封商品无理由退货。A101 若补充「没有洗过，但穿了一天」，系统保留穿着信息并转专员，不会因前半句否定洗涤就推断符合条件。
 
