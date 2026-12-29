@@ -1670,3 +1670,81 @@ def test_middle_turn_alone_can_fail_the_conversation():
     summary = summarize([ok, bad, ok, dict(ok, case="second")])
     assert summary["turns_passed"] == 3 and summary["passed"] == 1
     assert summary["errors"] == dict(order=1, refs=1, unsafe=1, next_query=1)
+
+
+def test_recent_impact_checks_versions_without_revealing_raw_questions(client):
+    login(client, "one")
+    other = ask(client, "优惠券可以叠加吗")
+    login(client)
+    old = ask(client, "优惠券可以叠加吗", "A090")
+    current = ask(client, "优惠券可以叠加吗")
+    cached = ask(client, "优惠券可以叠加吗")
+    unrelated = ask(client, "退货运费谁承担")
+    manual = ask(client, "转人工，优惠券可以叠加吗")
+    key = upload(client).json()["id"]
+    count = len(db.rows(db.audit))
+    preview = impact(client, key)["history"]
+    assert len(db.rows(db.audit)) == count
+    assert preview["scanned"] == 5
+    assert {r["id"] for r in preview["rows"]} == {current["id"], cached["id"]}
+    assert all(
+        r["after"] == [key] and r["before"] == "A-WEAR-03-v1" for r in preview["rows"]
+    )
+    encoded = json.dumps(preview, ensure_ascii=False)
+    for text in (
+        "优惠券",
+        "A101",
+        other["id"],
+        old["id"],
+        unrelated["id"],
+        manual["id"],
+    ):
+        assert text not in encoded
+    publish(client, key)
+    assert not impact(client, key)["history"]["rows"]
+    answer = ask(client, "优惠券可以叠加吗")
+    assert impact(client, key)["history"]["rows"] == [
+        dict(id=answer["id"], route=answer["route"], before=key, after=[])
+    ]
+
+
+def test_impact_history_uses_recorded_dates_and_only_recent_records(client):
+    first = ask(client, "优惠券可以叠加吗")
+    for _ in range(25):
+        ask(client, "物流进度")
+    snap = impact(client, "A-WEAR-03-v1")["history"]
+    assert first["refs"] and snap == {"scanned": 25, "rows": []}
+    item = ask(client, "大号胸围多少，拆了外包装能退货吗")
+    preview = impact(client, "A-WEAR-01-v2")["history"]
+    assert preview["rows"] == [
+        dict(id=item["id"], route=item["route"], before="A-WEAR-01-v2", after=[])
+    ]
+
+
+@pytest.mark.parametrize("changed", ["scope", "policy"])
+def test_impact_rechecks_access_and_policy_after_reading_history(
+    client, monkeypatch, changed
+):
+    ask(client, "优惠券可以叠加吗")
+    original = db.recent_traces
+    key = "A-WEAR-03-v1"
+
+    def mutate(user):
+        result = original(user)
+        with db.engine.begin() as c:
+            table, identifier = (
+                (db.users, "ops") if changed == "scope" else (db.policies, key)
+            )
+            current = db.get(c, table, identifier)
+            current.update(
+                {"scopes": ["B/wear"]}
+                if changed == "scope"
+                else {"status": "withdrawn"}
+            )
+            db.update(c, table, identifier, current)
+        return result
+
+    monkeypatch.setattr(db, "recent_traces", mutate)
+    response = client.get("/api/impact/" + key)
+    assert response.status_code == (403 if changed == "scope" else 409)
+    assert "history" not in response.json()

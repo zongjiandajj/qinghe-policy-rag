@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import search
 from . import store as db
-from .coverage import return_impact, return_summary, timeline
+from .coverage import affected_traces, return_impact, return_summary, timeline
 from .data import ORDERS, TODAY
 
 TOPICS = {
@@ -238,9 +238,16 @@ def impact(key, u):
             row["returns"] = return_impact(order, original, proposed)
         rows.append(row)
     coverage = timeline(relevant, projected, rows)
+    history = affected_traces(db.recent_traces(u), relevant, projected, db.applicable)
     current = db.identity(u["id"])
     db.require(current["ops"] and db.allowed(current, p))
+    db.require(
+        scope_docs(p, db.rows(db.policies)) == relevant,
+        "政策版本已变化，请刷新后重新预览",
+        409,
+    )
     result = dict(
+        history=history,
         coverage=coverage,
         operation=op,
         basis=p["basis"],

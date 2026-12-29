@@ -57,6 +57,11 @@ with sync_playwright() as pw:
     assert p.locator(".impact-row .gap").count() == 2
     assert p.locator(".period.gap").count() == 1
     assert "A-WEAR-03-v2 → 无适用条款" in p.inner_text(".period.gap")
+    history = p.locator(".impact-history")
+    assert "需复核 · 2 条" in history.inner_text()
+    history.locator("summary").click()
+    assert history.locator("[data-history]").count() == 2
+    assert "优惠券可以叠加吗" not in history.inner_text()
     p.locator(".impact").screenshot(path=out / "coverage.png")
     for width in (390, 320):
         p.set_viewport_size({"width": width, "height": 844})
@@ -64,7 +69,14 @@ with sync_playwright() as pw:
         assert p.locator(".impact").evaluate("e=>e.scrollWidth<=e.clientWidth")
         if width == 390:
             p.locator(".coverage").screenshot(path=out / "coverage-mobile.png")
+            history.screenshot(path=out / "recent-mobile.png")
     p.set_viewport_size({"width": 1376, "height": 940})
+    history.locator("[data-history]").first.click()
+    p.wait_for_selector("#records")
+    assert p.input_value("#cq") == "优惠券可以叠加吗"
+    assert "缓存" in p.inner_text("#results")
+    p.click("text=知识管理")
+    p.wait_for_selector("button[data-impact=A-WEAR-03-v2]")
     p.click("button[data-id=A-WEAR-03-v2]")
     p.wait_for_selector("text=已撤回", state="attached")
     p.click("text=客服问答")

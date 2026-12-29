@@ -34,6 +34,17 @@ function deadlineLine(change) {
     ${updated ? `<small>包装要求　${rule(before)} → ${rule(after)}</small>` : ""}
   </div>`;
 }
+function historyPanel(history) {
+  const rows = history.rows.map(r => `<div>
+    <span>${esc(r.route)} · ${esc(r.before)} → ${r.after.length ? r.after.map(esc).join("、") : "无适用条款"}</span>
+    <button data-history="${esc(r.id)}">查看记录 ${esc(r.id)}</button>
+  </div>`).join("");
+  return `<details class="impact-history">
+    <summary>近期引用需复核 · ${history.rows.length} 条</summary>
+    <small>检查当前账号最近 ${history.scanned} 条记录（最多 25 条，含重跑）。只列出仍引用当前版本且本次操作将改变适用条款的答复。相同问题可能有多条记录。</small>
+    ${rows}
+  </details>`;
+}
 function impactSummary(data) {
   const r = data.returns;
   const counts = r ? ` 转为超期 ${r.expired} 笔，回到期限内 ${r.restored} 笔，包装要求变化 ${r.packaging_changed} 笔，无法比较 ${r.unknown} 笔。` : "";
@@ -46,6 +57,7 @@ function impactPanel(data) {
   return `<div class="impact">
     <b>${data.operation === "publish" ? "发布" : "撤回"}影响 · 按${basis[data.basis]}</b>
     <p>${impactSummary(data)}</p>
+    ${historyPanel(data.history)}
     ${coveragePanel(data.coverage)}
     <b>逐笔核对</b>
     ${data.returns ? "<small>截止当天仍在期限内。退货还须核对商品状态与条款中的其他条件。</small>" : ""}
@@ -141,6 +153,7 @@ async function managePage(focus = "") {
   $("manage").onclick = async (ev) => {
     const button = ev.target.closest("button");
     if (!button || e !== epoch) return;
+    if (button.dataset.history) return tab(2, button.dataset.history);
     const { id, op, job, impact } = button.dataset;
     if (!op && !job && !impact) return;
     button.disabled = true;
@@ -319,7 +332,7 @@ function replaySummary({ before, after, changes }) {
   </article>`;
 }
 let labVisit = 0;
-async function labPage() {
+async function labPage(traceId = "") {
   const visit = ++labVisit, e = epoch, logs = await api("log");
   const valid = () => visit === labVisit && e === epoch;
   if (!valid()) return;
@@ -413,5 +426,9 @@ async function labPage() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
-  filter("", last?.id);
+  if (traceId && !logs.some(t => t.id === traceId)) {
+    logs.length = 0;
+    warn("该记录已不在可查看的最近 25 条中，请重新预览。");
+  }
+  filter("", traceId || last?.id);
 }

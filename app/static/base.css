@@ -655,3 +655,9 @@ dialog.ticket {
   margin:14px 0;
 }
 .ticket [data-copy] { background:#155f51; color:white; }
+
+.impact-history { padding:12px; border-radius:10px; background:white; overflow-wrap:anywhere; }
+.impact-history summary { cursor:pointer; font-weight:600; color:var(--green); }
+.impact-history small { display:block; margin:10px 0; color:#546760; }
+.impact-history div { display:flex; align-items:center; flex-wrap:wrap; gap:8px; justify-content:space-between; border-top:1px solid var(--line); padding:8px 0; font-size:13px; }
+.impact-history button { font-size:13px; max-width:100%; white-space:normal; }

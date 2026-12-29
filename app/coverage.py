@@ -116,3 +116,22 @@ def return_summary(rows):
             if c["before"] and c["after"]
         ),
     )
+
+
+def affected_traces(traces, before, after, applies):
+    """Compare one topic at the dates recorded in each answer, without re-running it."""
+    rows = []
+    for t in traces:
+        if t.get("route") not in ("RAG", "FAQ", "缓存"):
+            continue
+        filters = t["filters"]
+        current = [p["id"] for p in before if applies(p, filters)]
+        if len(current) != 1 or current[0] not in t.get("verified", []):
+            continue
+        proposed = [p["id"] for p in after if applies(p, filters)]
+        if current == proposed:
+            continue
+        rows.append(
+            dict(id=t["id"], route=t["route"], before=current[0], after=proposed)
+        )
+    return dict(scanned=len(traces), rows=rows)

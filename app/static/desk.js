@@ -105,7 +105,7 @@ function detail() {
     ? "购买 " + o.bought + "  /  签收 " + o.received
     : "可选择订单，或在对话中输入订单号。";
 }
-function tab(i) {
+function tab(i, trace = "") {
   if (i !== 2) labVisit++;
   ["desk", "manage", "lab"].forEach((x, j) => ($(x).hidden = i !== j));
   document
@@ -113,7 +113,7 @@ function tab(i) {
     .forEach((b, j) => b.classList.toggle("on", i === j));
   $("title").textContent = ["客服问答台", "知识管理台", "检索与评测台"][i];
   if (i === 1) managePage();
-  if (i === 2) labPage();
+  if (i === 2) labPage(trace);
 }
 function scope() {
   const [shop, cat] = $("scope").value.split("/");
