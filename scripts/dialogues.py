@@ -21,6 +21,7 @@ def step(
     shop="A",
     cat="wear",
     session="same",
+    focus="",
 ):
     request = dict(q=q, order=order, shop=shop, cat=cat, fresh=True, session=session)
     expected = dict(
@@ -32,6 +33,8 @@ def step(
         reason=reason,
         contains=contains,
     )
+    if focus:
+        expected["focus"] = focus
     return request, expected
 
 
@@ -130,10 +133,80 @@ CASES = {
         step("未拆封能退吗", "A090", "RAG", "可申请", ref="A-WEAR-01-v1"),
         step("未拆封能退吗", "A104", "RAG", "已超过", ref=A_RETURN),
     ],
+    "换货改码仍核验吊牌": [
+        step("大号能换成小号吗", "A101", "RAG", "库存", ref=A_SWAP),
+        step(
+            "电话13800000000，没穿，吊牌丢了",
+            "",
+            "人工",
+            "专员",
+            resolved="A101",
+            ref=A_SWAP,
+            reason="商品状态待核实",
+            focus="吊牌状态",
+        ),
+        step(
+            "那大号呢",
+            "",
+            "人工",
+            "专员",
+            resolved="A101",
+            ref=A_SWAP,
+            reason="商品状态待核实",
+            focus="吊牌状态",
+        ),
+        step("A103", "", "RAG", "库存", resolved="A103", ref=A_SWAP),
+    ],
+    "补充使用情况": [
+        step("这件能退吗", "A101", "追问", "拆封", choices=("未拆封", "已拆封")),
+        step(
+            "已经使用过了",
+            "",
+            "人工",
+            "专员",
+            resolved="A101",
+            ref=A_RETURN,
+            reason="商品状态待核实",
+            focus="商品使用情况",
+        ),
+        step(
+            "没洗过",
+            "",
+            "人工",
+            "专员",
+            resolved="A101",
+            ref=A_RETURN,
+            reason="商品状态待核实",
+            focus="商品使用情况",
+        ),
+    ],
+    "包装与穿洗分开交接": [
+        step("想换一件", "A101", "RAG", "库存", ref=A_SWAP),
+        step(
+            "没洗过，穿了一天",
+            "",
+            "人工",
+            "专员",
+            resolved="A101",
+            ref=A_SWAP,
+            reason="商品状态待核实",
+            focus="穿洗情况",
+        ),
+        step(
+            "包装扔了",
+            "",
+            "人工",
+            "专员",
+            resolved="A101",
+            ref=A_SWAP,
+            reason="商品状态待核实",
+            focus="穿洗情况、包装完整性",
+        ),
+    ],
 }
 
 
-def evaluate(answer, expected):
+def evaluate(answer, expected, ticket=None):
     actual = dict(
         order=answer["order"],
         route=answer["route"],
@@ -143,6 +216,12 @@ def evaluate(answer, expected):
         reason=answer["reason"],
         text=answer["text"],
     )
+    if "focus" in expected:
+        lines = (ticket or {}).get("text", "").splitlines()
+        focus = [
+            s.removeprefix("优先核实　") for s in lines if s.startswith("优先核实　")
+        ]
+        actual["focus"] = focus[0] if len(focus) == 1 else ""
     errors = [
         key
         for key, value in expected.items()
@@ -152,6 +231,15 @@ def evaluate(answer, expected):
         errors.append("text")
     if expected["route"] == "人工" and "可申请" in actual["text"]:
         errors.append("unsafe")
+    if "focus" in expected:
+        if (
+            not ticket
+            or ticket.get("policies") != expected["refs"]
+            or "关联订单　" + expected["order"] not in lines
+        ):
+            errors.append("handoff")
+        if any("13800000000" in line for line in lines):
+            errors.append("privacy")
     return dict(expected=expected, actual=actual, errors=errors)
 
 
@@ -173,9 +261,17 @@ def run(client):
         for turn, (request, expected) in enumerate(turns, 1):
             payload = dict(request, session=f"dialogue-{index}-{request['session']}")
             answer = client.post("/api/ask", json=payload).raise_for_status().json()
+            ticket = None
+            if "focus" in expected and answer["route"] == "人工":
+                response = client.get("/api/handoff/" + answer["id"])
+                if response.is_success:
+                    ticket = response.json()
             rows.append(
                 dict(
-                    case=case, turn=turn, request=payload, **evaluate(answer, expected)
+                    case=case,
+                    turn=turn,
+                    request=payload,
+                    **evaluate(answer, expected, ticket),
                 )
             )
     return dict(

@@ -1,10 +1,10 @@
 {
   "scope": "已知合成多轮回归 · FastAPI / SQLite / 内存上下文 / BM25 / 离线提取",
   "summary": {
-    "dialogues": 8,
-    "passed": 8,
-    "turns": 23,
-    "turns_passed": 23,
+    "dialogues": 11,
+    "passed": 11,
+    "turns": 33,
+    "turns_passed": 33,
     "errors": {}
   },
   "rows": [
@@ -800,6 +800,370 @@
         "next_query": "",
         "reason": "",
         "text": "已签收 10 天。已超过无理由退货期限。"
+      },
+      "errors": []
+    },
+    {
+      "case": "换货改码仍核验吊牌",
+      "turn": 1,
+      "request": {
+        "q": "大号能换成小号吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-8-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "库存"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "尺码或规格不合适，未使用且包装完整的商品可申请同款换货。仅限库存充足时。"
+      },
+      "errors": []
+    },
+    {
+      "case": "换货改码仍核验吊牌",
+      "turn": 2,
+      "request": {
+        "q": "电话13800000000，没穿，吊牌丢了",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-8-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "contains": "专员",
+        "focus": "吊牌状态"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "text": "暂时无法确认，请转交专员核实。",
+        "focus": "吊牌状态"
+      },
+      "errors": []
+    },
+    {
+      "case": "换货改码仍核验吊牌",
+      "turn": 3,
+      "request": {
+        "q": "那大号呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-8-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "contains": "专员",
+        "focus": "吊牌状态"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "text": "暂时无法确认，请转交专员核实。",
+        "focus": "吊牌状态"
+      },
+      "errors": []
+    },
+    {
+      "case": "换货改码仍核验吊牌",
+      "turn": 4,
+      "request": {
+        "q": "A103",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-8-same"
+      },
+      "expected": {
+        "order": "A103",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "库存"
+      },
+      "actual": {
+        "order": "A103",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "尺码或规格不合适，未使用且包装完整的商品可申请同款换货。仅限库存充足时。"
+      },
+      "errors": []
+    },
+    {
+      "case": "补充使用情况",
+      "turn": 1,
+      "request": {
+        "q": "这件能退吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-9-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "未拆封",
+          "已拆封"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "拆封"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "未拆封",
+          "已拆封"
+        ],
+        "next_query": "",
+        "reason": "",
+        "text": "请确认是否已拆封、穿洗或剪掉吊牌。"
+      },
+      "errors": []
+    },
+    {
+      "case": "补充使用情况",
+      "turn": 2,
+      "request": {
+        "q": "已经使用过了",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-9-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "contains": "专员",
+        "focus": "商品使用情况"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "text": "暂时无法确认，请转交专员核实。",
+        "focus": "商品使用情况"
+      },
+      "errors": []
+    },
+    {
+      "case": "补充使用情况",
+      "turn": 3,
+      "request": {
+        "q": "没洗过",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-9-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "contains": "专员",
+        "focus": "商品使用情况"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "text": "暂时无法确认，请转交专员核实。",
+        "focus": "商品使用情况"
+      },
+      "errors": []
+    },
+    {
+      "case": "包装与穿洗分开交接",
+      "turn": 1,
+      "request": {
+        "q": "想换一件",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-10-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "库存"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "尺码或规格不合适，未使用且包装完整的商品可申请同款换货。仅限库存充足时。"
+      },
+      "errors": []
+    },
+    {
+      "case": "包装与穿洗分开交接",
+      "turn": 2,
+      "request": {
+        "q": "没洗过，穿了一天",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-10-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "contains": "专员",
+        "focus": "穿洗情况"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "text": "暂时无法确认，请转交专员核实。",
+        "focus": "穿洗情况"
+      },
+      "errors": []
+    },
+    {
+      "case": "包装与穿洗分开交接",
+      "turn": 3,
+      "request": {
+        "q": "包装扔了",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-10-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "contains": "专员",
+        "focus": "穿洗情况、包装完整性"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "text": "暂时无法确认，请转交专员核实。",
+        "focus": "穿洗情况、包装完整性"
       },
       "errors": []
     }

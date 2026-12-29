@@ -1645,7 +1645,7 @@ def test_dialogue_replay_matches_complete_archive(client):
 
     report = run(client)
     assert report["summary"] == dict(
-        dialogues=8, passed=8, turns=23, turns_passed=23, errors={}
+        dialogues=11, passed=11, turns=33, turns_passed=33, errors={}
     )
     assert report == json.loads(Path("docs/results/dialogues.json").read_text())
     assert client.headers["authorization"] not in json.dumps(report)
@@ -1844,3 +1844,33 @@ def test_usage_after_return_question_and_exchange_receipt(client):
 def test_using_a_coupon_is_not_use_of_the_product():
     assert not engine.condition_checks("买的时候已经使用过优惠券")
     assert engine.condition_checks("用了券，商品也用过") == ["商品使用情况"]
+
+
+def test_handoff_replay_fails_on_leak_missing_ticket_or_foreign_order():
+    from scripts.dialogues import evaluate, step, A_SWAP
+
+    _, expected = step(
+        "没洗但穿过了",
+        "A101",
+        "人工",
+        "专员",
+        ref=A_SWAP,
+        reason="商品状态待核实",
+        focus="穿洗情况",
+    )
+    answer = dict(
+        order="A101",
+        route="人工",
+        reason=expected["reason"],
+        text="转专员",
+        refs=[dict(id=A_SWAP)],
+    )
+    assert evaluate(answer, expected)["errors"] == ["focus", "handoff"]
+    ticket = dict(
+        text="关联订单　A103\n优先核实　穿洗情况\n电话13800000000", policies=[A_SWAP]
+    )
+    assert evaluate(answer, expected, ticket)["errors"] == ["handoff", "privacy"]
+    ticket["text"] = "关联订单　A101\n优先核实　穿洗情况"
+    assert evaluate(answer, expected, ticket)["errors"] == []
+    ticket["policies"] = []
+    assert evaluate(answer, expected, ticket)["errors"] == ["handoff"]
