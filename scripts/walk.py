@@ -35,6 +35,47 @@ with sync_playwright() as pw:
     page.locator(".ref").last.click()
     page.wait_for_selector("#source mark")
     page.screenshot(path=out / "desk.png", full_page=True)
+    expect(page.locator("#source")).to_contain_text("A101 · 签收日 2026-12-17")
+    page.select_option("#order", "A090")
+    for width in (1400, 390, 320):
+        page.set_viewport_size({"width": width, "height": 860})
+        page.locator(".ref").last.click()
+        expect(page.locator("#source strong")).to_contain_text("请勿套用")
+        expect(page.locator("#source")).to_contain_text("A101 · 签收日")
+        assert page.input_value("#order") == "A090"
+        assert page.locator("#source").evaluate(
+            "(el) => el.scrollWidth <= el.clientWidth"
+        )
+        if width == 390:
+            page.locator("#source").screenshot(path=out / "citation-mobile.png")
+    pattern = "**/api/answers/*/source/*"
+    # Delay the first successful response until a newer read has failed.
+    held = []
+    page.route(pattern, lambda route: held.append(route), times=1)
+    with page.expect_request(pattern):
+        page.locator(".ref").last.click()
+    expect(page.locator("#source")).to_contain_text("正在按原回答核对")
+    assert len(held) == 1
+    prior = held[0].fetch()
+    assert prior.ok
+    page.route(
+        pattern,
+        lambda r: r.fulfill(status=409, json={"detail": "条款变更，请重新提问"}),
+    )
+    page.locator(".ref").last.click()
+    expect(page.locator("#source")).to_have_text("条款变更，请重新提问")
+    assert not page.locator("#source mark").count()
+    with page.expect_event(
+        "requestfinished", predicate=lambda req: req == held[0].request
+    ):
+        held[0].fulfill(response=prior)
+    page.evaluate(
+        "() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
+    )
+    expect(page.locator("#source")).to_have_text("条款变更，请重新提问")
+    page.unroute(pattern)
+    page.select_option("#order", "A101")
+    page.set_viewport_size({"width": 1400, "height": 940})
     page.click("#policy-pair")
     page.select_option("#pair-left", "A090")
     page.select_option("#pair-right", "A104")

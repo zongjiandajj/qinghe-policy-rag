@@ -10,7 +10,7 @@ function warn(s) {
   $("notice").hidden = false;
   setTimeout(() => ($("notice").hidden = true), 3200);
 }
-async function api(path, body, snapshot) {
+async function api(path, body, snapshot, notify = true) {
   const headers = { Authorization: me?.token || "" },
     form = body instanceof FormData;
   if (snapshot) headers["X-Policy-Snapshot"] = snapshot;
@@ -23,7 +23,7 @@ async function api(path, body, snapshot) {
   const obj = await res.json();
   if (!res.ok) {
     const msg = typeof obj.detail == "string" ? obj.detail : "请检查输入";
-    warn(msg);
+    if (notify) warn(msg);
     throw Error(msg);
   }
   return obj;
@@ -119,28 +119,33 @@ function scope() {
   const [shop, cat] = $("scope").value.split("/");
   return { shop, cat, order: $("order").value, session };
 }
-async function source(k) {
-  const e = epoch,
-    p = await api("source/" + encodeURIComponent(k));
-  if (e !== epoch) return;
-  $("source").innerHTML =
-    "<em>" +
-    esc(p.id) +
-    "</em><h3>" +
-    esc(p.title) +
-    "</h3>" +
-    esc(p.source) +
-    "<mark>" +
-    esc(p.body) +
-    "</mark>按" +
-    { bought: "购买日", received: "签收日", applied: "申请日" }[p.basis] +
-    "适用<br>" +
-    p.start +
-    " 至 " +
-    (p.end ? p.end + " 前" : "长期有效") +
-    (p.parts ? "<details><summary>逐行或逐页核对</summary>" +
-      p.parts.map(([pos, text]) => "<p><em>" + esc(pos) + "</em> " + esc(text) + "</p>").join("") + "</details>" : "");
-  $("source").scrollIntoView({ block: "nearest", behavior: "smooth" });
+let citationRequest = 0;
+async function source({answer, key}) {
+  const e = epoch, turn = ++citationRequest, panel = $("source");
+  const active = () => e === epoch && turn === citationRequest;
+  panel.textContent = "正在按原回答核对订单和条款…";
+  try {
+    const path = "answers/" + encodeURIComponent(answer) + "/source/" + encodeURIComponent(key);
+    const data = await api(path, undefined, null, false);
+    if (!active()) return;
+    const p = data.policy;
+    const basis = { bought: "购买日", received: "签收日", applied: "申请日" }[p.basis];
+    const label = data.order ? data.order + " · " + basis : "一般咨询 · 模拟业务日";
+    const changed = data.order !== $("order").value || data.shop + "/" + data.cat !== $("scope").value;
+    panel.innerHTML =
+      "<b>原回答 · " + esc(label) + " " + esc(data.date) + "</b><br>" +
+      esc(me.shops[data.shop]) + " · " + esc(me.cats[data.cat]) +
+      (changed ? "<br><strong>与当前接待信息不同，请勿套用。</strong>" : "") +
+      "<h3>" + esc(p.title) + "</h3><em>" + esc(p.id) + "</em> " + esc(p.source) +
+      "<mark>" + esc(p.body) + "</mark>按" + basis + "适用<br>" +
+      esc(p.start) + " 至 " + (p.end ? esc(p.end) + " 前" : "长期有效") +
+      (p.parts ? "<details><summary>逐行或逐页核对</summary>" +
+        p.parts.map(([pos, text]) => "<p><em>" + esc(pos) + "</em> " + esc(text) + "</p>").join("") + "</details>" : "");
+  } catch (error) {
+    if (!active()) return;
+    panel.textContent = error.message || "未能核对条款，请重新提问。";
+  }
+  panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 function bubble(html, mine = false) {
   $("feed").insertAdjacentHTML(
@@ -166,6 +171,8 @@ function clearChoices() {
 async function send(q, preserveDraft = false) {
   if (!q.trim() || $("send").disabled) return;
   const e = epoch;
+  citationRequest++;
+  $("source").textContent = "点击回答中的条款查看原文。";
   document.querySelector(".welcome")?.remove();
   $("send").disabled = true;
   clearChoices();
@@ -183,6 +190,7 @@ async function send(q, preserveDraft = false) {
     } else if (!r.order && $("order").value) {
       orders("");
     }
+    citationRequest++;
     $("source").textContent = "点击回答中的条款查看原文。";
     bubble(
       "<em>" +
@@ -203,7 +211,7 @@ async function send(q, preserveDraft = false) {
         r.refs
           .map(
             (p) =>
-              '<button class="ref" data-key="' +
+              '<button class="ref" data-answer="' + esc(r.id) + '" data-key="' +
               esc(p.id) +
               '">§ ' +
               esc(p.title) +
@@ -288,7 +296,7 @@ async function handoff(button) {
 $("feed").onclick = (e) => {
   if (e.target.dataset.handoff) return handoff(e.target);
   if (e.target.dataset.choice) return send(e.target.dataset.choice, true);
-  if (e.target.dataset.key) source(e.target.dataset.key);
+  if (e.target.dataset.key) source(e.target.dataset);
 };
 $("compose").onsubmit = (e) => {
   e.preventDefault();

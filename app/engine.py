@@ -6,7 +6,7 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import orders, search
+from . import citations, orders, search
 from . import store as db
 from .coverage import return_window
 from .data import ORDERS, TODAY
@@ -478,6 +478,9 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         lapse("总计", start)
         t.update(route=route, reason=why, answer_digest=db.digest(msg))
         audit = dict(user=u["id"], ts=time.time(), trace=t)
+        if refs and not replaying:
+            audit["citation_scope"] = db.digest([login_scope, t["id"]])
+            audit["citation_policies"] = citations.stamp(relevant)
         if route == "人工" and not replaying:
             audit["handoff_scope"] = db.digest([login_scope, t["id"]])
             if "snapshot" in t:

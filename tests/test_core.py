@@ -2014,3 +2014,102 @@ def test_online_verification_rejects_ambiguous_duplicate_keys(client, monkeypatc
         assert result["route"] == "人工" and "生成失败" in result["reason"]
         assert result["trace"]["calls"]["model"] == 1
         assert "不能采信" not in result["text"]
+
+
+def citation_url(answer, key=None):
+    return "/api/answers/{}/source/{}".format(
+        answer["id"], key or answer["refs"][0]["id"]
+    )
+
+
+def test_citation_bound_to_original_answer_and_login(client):
+    login(client, "one")
+    first = ask(client)
+    link = citation_url(first)
+    original = client.headers["authorization"]
+    before = db.rows(db.audit)
+    reply = client.get(link).raise_for_status()
+    assert reply.headers["cache-control"] == "no-store"
+    data = reply.json()
+    assert set(data) == {"policy", "order", "date", "shop", "cat"}
+    assert data["order"] == "A101" and data["date"] == "2026-12-17"
+    assert data["policy"]["body"] == first["refs"][0]["body"]
+    assert "status" not in data["policy"] and "faq" not in data["policy"]
+    assert db.rows(db.audit) == before
+    for key in ("A-WEAR-01-v1", "A-WEAR-02-v1", "B-WEAR-01-v1", "invalid"):
+        assert client.get(citation_url(first, key)).status_code == 404
+    assert (
+        client.get(
+            citation_url(ask(client, "这单能退吗", session="new"), "A-WEAR-01-v2")
+        ).status_code
+        == 404
+    )
+    login(client, "one")
+    assert client.get(link).status_code == 404
+    cached = ask(client)
+    assert cached["route"] == "缓存"
+    assert client.get(citation_url(cached)).json() == data
+    login(client)
+    assert client.get(link).status_code == 404
+    client.headers["authorization"] = original
+    with db.engine.begin() as c:
+        user = db.get(c, db.users, "one")
+        db.update(c, db.users, "one", dict(user, scopes=[]))
+    assert client.get(link).status_code == 404
+
+
+def test_citation_uses_original_order_and_basis(client, monkeypatch):
+    early = ask(client, order="A090")
+    freight = ask(client, "退货运费谁承担", "A101")
+    general = ask(client, "退货运费谁承担", "", session="other")
+    other = client.get(citation_url(general)).raise_for_status().json()
+    assert not other["order"] and other["date"] == engine.TODAY
+    assert client.get(citation_url(freight)).json()["date"] == "2026-12-15"
+    order = engine.ORDERS["A090"]
+    monkeypatch.setitem(order, "shipping", "新进度")
+    data = client.get(citation_url(early)).raise_for_status().json()
+    assert data["date"] == "2026-11-28" and data["policy"]["version"] == 1
+    monkeypatch.setitem(order, "size", "小号")
+    assert client.get(citation_url(early)).status_code == 409
+    monkeypatch.delitem(engine.ORDERS, "A090")
+    assert client.get(citation_url(early)).status_code == 409
+
+
+@pytest.mark.parametrize("change", ["withdraw", "overlap", "body", "expiry", "days"])
+def test_citation_rechecks_applicable_policy_set(client, change):
+    answer = ask(client)
+    link = citation_url(answer)
+    key = answer["refs"][0]["id"]
+    # Withdrawing an unrelated topic must not block this answer.
+    client.post("/api/withdraw/A-WEAR-02-v1").raise_for_status()
+    with db.engine.begin() as c:
+        p = db.get(c, db.policies, key)
+        db.update(c, db.policies, key, dict(p, end="2027-01-01"))
+    assert client.get(link).json()["policy"]["end"] == "2027-01-01"
+    if change == "withdraw":
+        client.post("/api/withdraw/" + key).raise_for_status()
+    else:
+        with db.engine.begin() as c:
+            if change == "overlap":
+                db.put(c, db.policies, "another", dict(p, id="another"))
+            else:
+                updates = {
+                    "expiry": {"end": "2026-12-17"},
+                    "days": {"days": 10},
+                    "body": {"body": "修订过的正文"},
+                }
+                db.update(c, db.policies, key, {**p, **updates[change]})
+    stale = client.get(link)
+    assert stale.status_code == 409 and "重新提问" in stale.json()["detail"]
+    assert p["body"] not in stale.text
+
+
+def test_manual_citation_does_not_become_an_approval(client):
+    answer = ask(client, "剪掉吊牌了，拆封还能退吗")
+    assert answer["route"] == "人工"
+    assert client.get(citation_url(answer)).json()["order"] == "A101"
+    with db.engine.begin() as c:
+        entry = db.get(c, db.audit, answer["id"])
+        entry.pop("citation_scope", None)
+        db.update(c, db.audit, answer["id"], entry)
+    assert client.get(citation_url(answer)).status_code == 404

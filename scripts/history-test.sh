@@ -69,10 +69,13 @@ with TestClient(app) as c:
         answer = ask()
         assert answer["route"] == "缓存"
         cached.append(answer["id"])
+    citation = "/api/answers/" + cached[-1] + "/source/A-WEAR-02-v1"
+    assert c.get(citation).raise_for_status().json()["date"] == "2026-12-15"
     logs = c.get("/api/log").raise_for_status().json()
     assert [log["id"] for log in logs] == list(reversed(cached[-25:]))
     first_token = c.headers["authorization"]
     c.headers["authorization"] = c.post("/api/login/ops").raise_for_status().json()["token"]
+    assert c.get(citation).status_code == 404
     def followup():
         return c.post("/api/ask", json={"q": "这单呢"}).raise_for_status().json()
     assert not followup()["order"]
@@ -114,6 +117,8 @@ with TestClient(app) as c:
     impact = c.get("/api/impact/" + key).raise_for_status().json()
     assert impact["gaps"] == 4
     c.post("/api/withdraw/" + key, headers={"X-Policy-Snapshot": impact["stamp"]}).raise_for_status()
+    assert c.get(citation).status_code == 409
+    print("PASS MySQL / Redis: original login, order date and stale citation refusal")
     assert c.get(sheet).status_code == 200
     c.post("/api/withdraw/A-WEAR-01-v2").raise_for_status()
     assert c.get(sheet).status_code == 409

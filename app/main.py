@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from redis.exceptions import RedisError
 
-from . import engine, govern, handoff
+from . import citations, engine, govern, handoff
 from . import store as db
 from .data import CATS, ORDERS, SHOPS, TODAY
 
@@ -117,6 +117,12 @@ def ask(a: engine.Ask, u=Depends(user), authorization: str = Header("")):
 @app.get("/api/handoff/{key}")
 def sheet(key: str, u=Depends(user), authorization: str = Header("")):
     data = handoff.build(key, u, db.digest(authorization))
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/answers/{answer}/source/{key}")
+def citation(answer: str, key: str, u=Depends(user), authorization: str = Header("")):
+    data = citations.read(answer, key, u, db.digest(authorization))
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
