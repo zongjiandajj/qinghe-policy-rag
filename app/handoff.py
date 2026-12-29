@@ -1,5 +1,6 @@
 """A read-only handoff sheet, rebuilt from a manual answer for its original login."""
 
+from . import orders
 from . import store as db
 from .data import CATS, ORDERS, SHOPS
 from .govern import TOPICS
@@ -83,6 +84,18 @@ def build(key, user, login_scope):
     # Never reissue an old reference after a withdrawal or a change in eligibility.
     current = db.identity(user["id"])
     db.require(db.allowed(current, filters), "交接记录不可用", 404)
+    if reason == "模拟订单系统未查到进度":
+        # A handoff is valid only while the selected status is still absent.
+        # Reuse the read-only adapter without replaying a conversation.
+        fields = orders.tracking_fields(trace["question"])
+        db.require(oid and len(fields) == 1, "无法核对进度，请重新查询", 409)
+        focus = {"refund": "退款进度", "shipping": "物流进度"}[fields[0]]
+        db.require(
+            not orders.progress(current, oid, focus),
+            f"{focus}已有记录，请重新查询后再决定是否转交",
+            409,
+        )
+        lines.insert(3, "待查进度　" + focus)
     if "snapshot" in trace:
         docs = [
             p for p in db.snapshot(current, filters) if p["topic"] in trace["topics"]

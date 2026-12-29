@@ -1874,3 +1874,56 @@ def test_handoff_replay_fails_on_leak_missing_ticket_or_foreign_order():
     assert evaluate(answer, expected, ticket)["errors"] == []
     ticket["policies"] = []
     assert evaluate(answer, expected, ticket)["errors"] == ["handoff"]
+
+
+@pytest.mark.parametrize(
+    "field,question,focus,other",
+    [
+        ("refund", "我的退款到账了吗？未拆封能退吗", "退款进度", "shipping"),
+        ("shipping", "快递到哪了", "物流进度", "refund"),
+    ],
+)
+def test_progress_handoff_expires_when_requested_result_arrives(
+    client, monkeypatch, field, question, focus, other
+):
+    order = engine.ORDERS["A102"]
+    monkeypatch.setitem(order, field, None)
+    response = ask(client, question, "A102")
+    assert response["route"] == "人工"
+    url = "/api/handoff/" + response["id"]
+    initial = client.get(url).raise_for_status().json()
+    assert focus in initial["text"] and initial["policies"] == []
+    monkeypatch.setitem(order, other, "另一项进度，禁止混入")
+    assert client.get(url).json() == initial
+    snapshot = db.rows(db.audit), dict(db.cache.local)
+    monkeypatch.setitem(order, field, "订单状态已更新，禁止混入")
+    stale = client.get(url)
+    assert stale.status_code == 409 and "重新查询" in stale.text
+    assert "禁止混入" not in stale.text
+    assert (db.rows(db.audit), dict(db.cache.local)) == snapshot
+    if field == "refund":
+        assert "可申请" in ask(client, "另一项呢", "A102")["text"]
+    fresh = ask(client, focus, "A102")
+    assert fresh["route"] == "订单" and "订单状态已更新" in fresh["text"]
+
+
+def test_progress_handoff_rechecks_login_before_reading_status(client, monkeypatch):
+    response = ask(client, "退款进度", "A102")
+    url = "/api/handoff/" + response["id"]
+    login(client)
+    monkeypatch.setattr(
+        engine.orders, "progress", lambda *args: pytest.fail("未授权读取")
+    )
+    assert client.get(url).status_code == 404
+
+
+def test_handoff_only_rechecks_the_chosen_missing_progress(client, monkeypatch):
+    ask(client, "退款和物流进度", "A102")
+    picked = ask(client, "退款进度", "A102")
+    assert picked["route"] == "人工"
+    endpoint = "/api/handoff/" + picked["id"]
+    ticket = client.get(endpoint).raise_for_status().json()
+    assert "退款进度" in ticket["text"] and "物流进度" not in ticket["text"]
+    monkeypatch.setitem(engine.ORDERS["A102"], "refund", "审核中")
+    assert client.get(endpoint).status_code == 409
+    assert "已签收" in ask(client, "另一项呢", "A102")["text"]

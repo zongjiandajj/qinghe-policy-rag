@@ -137,7 +137,9 @@ with sync_playwright() as pw:
         expect(page.locator(".bubble").last).to_contain_text("审核中")
         page.click('.tracking-next [data-choice="物流进度"]')
         expect(page.locator(".bubble").last).to_contain_text("已签收")
-        expect(page.locator(".tracking-next")).to_contain_text("继续问 · 拆封了还能退吗")
+        expect(page.locator(".tracking-next")).to_contain_text(
+            "继续问 · 拆封了还能退吗"
+        )
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.click(".tracking-next button")
         expect(page.locator(".bubble").last).to_contain_text("吊牌")
@@ -238,5 +240,24 @@ with sync_playwright() as pw:
         send("已经穿过了", "商品状态待核实")
         assert page.locator(".bubble").last.locator("[data-handoff]").count() == 1
         assert page.locator("body").evaluate("el=>el.scrollWidth<=innerWidth")
+    page.unroute("**/api/handoff/*")
+    page.select_option("#order", "A090")
+    send("我的退款到账了吗", "模拟订单系统未查到进度")
+    page.locator("[data-handoff]").last.click()
+    expect(page.locator(".ticket pre")).to_contain_text("待查进度　退款进度")
+    expect(page.locator(".ticket pre")).not_to_contain_text("已签收")
+    for width in [1400, 390, 320]:
+        page.set_viewport_size({"width": width, "height": 860})
+        assert page.locator(".ticket").evaluate("el=>el.scrollWidth<=el.clientWidth")
+    page.route(
+        "**/api/handoff/*",
+        lambda route: route.fulfill(
+            status=409, json={"detail": "退款进度已有记录，请重新查询"}
+        ),
+    )
+    page.click(".ticket [data-copy]")
+    expect(page.locator(".ticket small")).to_contain_text("重新查询")
+    expect(page.locator(".ticket pre")).to_be_empty()
+    expect(page.locator(".ticket [data-copy]")).to_be_hidden()
     assert not errors, errors
     b.close()
