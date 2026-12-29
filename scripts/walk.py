@@ -205,6 +205,7 @@ with sync_playwright() as pw:
     page.locator("[data-handoff]").last.click()
     expect(page.locator(".ticket pre")).to_contain_text("A-WEAR-01-v2")
     expect(page.locator(".ticket pre")).to_contain_text("吊牌")
+    expect(page.locator(".ticket pre")).to_contain_text("优先核实　穿洗情况")
     for width in [390, 320, 1400]:
         page.set_viewport_size({"width": width, "height": 860})
         assert page.locator(".ticket").evaluate("el=>el.scrollWidth<=el.clientWidth")

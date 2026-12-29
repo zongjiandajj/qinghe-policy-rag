@@ -65,6 +65,14 @@ def build(key, user, login_scope):
         )
     else:
         lines.append("请补充订单号，再确认日期和规格。")
+    if reason == "商品状态待核实":
+        from .engine import condition_checks
+
+        checks = condition_checks(trace.get("question", ""))
+        if checks:
+            lines.append("优先核实　" + "、".join(checks))
+        if "replace" in trace["topics"]:
+            instructions = "核对商品照片、原规格和目标尺码，再向仓库确认库存。"
     lines.extend(
         [
             "可核对条款　" + ("、".join(ids) or "暂无"),

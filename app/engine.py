@@ -127,8 +127,30 @@ USED = re.compile(
 )
 
 
+NO_USE = re.compile(rf"{NEGATIVE}(?:试用|使用|用)过?")
+COUPON_USE = re.compile(
+    r"(?:已经|已)?(?:使用|用)(?:过|了)?(?:一张|过|了)?(?:优惠|折扣|满减|店铺|平台)?券"
+)
+
+
+def condition_checks(q):
+    """Fixed verification prompts only, never copy the buyer's words into a ticket."""
+    checks = []
+    actions = [m[0] for m in USED.finditer(NOT_USED.sub(" ", q))]
+    if any("吊牌" not in a and "剪标" not in a for a in actions):
+        checks.append("穿洗情况")
+    if any("吊牌" in a or "剪标" in a for a in actions):
+        checks.append("吊牌状态")
+    if re.search(r"(?:包装|外盒)(?:已经|已)?(?:丢|没了|不完整|扔|遗失|不在)", q):
+        checks.append("包装完整性")
+    stated = COUPON_USE.sub(" ", NO_USE.sub(" ", q))
+    if re.search(r"已(?:经)?(?:试用|使用)|(?:使用|试用|用)(?:了|过)", stated):
+        checks.append("商品使用情况")
+    return checks
+
+
 def used_item(q):
-    return bool(USED.search(NOT_USED.sub(" ", q)))
+    return bool(condition_checks(q))
 
 
 SPECIAL_CASE = re.compile("赔付|转人工|损坏|质量问题|破损|直接退款|帮我退|执行退款")
@@ -150,20 +172,10 @@ def multi_order_intent(q, wants):
     return SIZE.sub("", without_packaging(orders.ORDER_ID.sub("", q))).strip()
 
 
-def exchange_needs_review(q):
-    stated = re.sub(rf"{NEGATIVE}(?:试用|使用|用)过?", " ", q)
-    return used_item(q) or bool(
-        re.search(
-            r"包装(?:已经|已)?(?:丢|没了|不完整|扔|遗失)|已(?:经)?使用|(?:使用|试用|用)(?:了|过)",
-            stated,
-        )
-    )
-
-
 def action(q, o, parents):
     reply = []
     for p in parents:
-        if p["topic"] == "replace" and exchange_needs_review(q):
+        if p["topic"] == "replace" and used_item(q):
             return None
         if p["topic"] != "return":
             reply.append(p["body"])
@@ -302,13 +314,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             or NOT_USED.search(q)
             or packaging_states(q)
             or "吊牌完整" in q
-            or (
-                exchange
-                and (
-                    exchange_needs_review(q)
-                    or re.search(rf"{NEGATIVE}(?:试用|使用|用)过?|包装完整|吊牌还在", q)
-                )
-            )
+            or NO_USE.search(q)
+            or (exchange and re.search("包装完整|吊牌还在", q))
         )
         and topics(q) in ([], ["return"])
         and not EXPLICIT_RETURN.search(q)
@@ -480,7 +487,10 @@ def ask(u, a, *, login_scope="offline", replaying=False):
     if (
         not wants
         or SPECIAL_CASE.search(q)
-        or ("replace" not in wants and re.search("已使用|用过了", q))
+        or (
+            not {"replace", "return"}.intersection(wants)
+            and re.search("已使用|用过了", q)
+        )
     ):
         return human("需要核实诉求或人工处理")
     if not oid and any(x in wants for x in ("return", "tracking", "replace")):

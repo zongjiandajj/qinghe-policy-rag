@@ -1797,3 +1797,50 @@ def test_exchange_cannot_override_an_explicit_return_or_borrow_other_session(cli
     assert ask(client, "能换货吗")["route"] == "RAG"
     other = client.post("/api/ask", json=dict(q="包装丢了", shop="B", cat="wear"))
     assert not other.raise_for_status().json()["order"]
+
+
+@pytest.mark.parametrize(
+    "condition,focus",
+    [
+        ("已经使用过", "商品使用情况"),
+        ("用过两次", "商品使用情况"),
+        ("刚试用过", "商品使用情况"),
+        ("包装扔了", "包装完整性"),
+        ("外盒不在了", "包装完整性"),
+        ("没洗但穿了", "穿洗情况"),
+        ("没穿过，吊牌找不到了", "吊牌状态"),
+        ("穿过了，剪掉吊牌，包装丢了", "穿洗情况、吊牌状态、包装完整性"),
+    ],
+)
+def test_handoff_checklist_only_contains_fixed_prompts(client, condition, focus):
+    login(client, "one")
+    result = ask(client, f"电话13800000000，{condition}，拆封后可以退吗")
+    assert result["route"] == "人工" and not result.get("return_window")
+    assert result["reason"] == "商品状态待核实"
+    ticket = client.get("/api/handoff/" + result["id"]).raise_for_status().json()
+    assert "优先核实　" + focus in ticket["text"].splitlines()
+    assert "13800000000" not in ticket["text"] and condition not in ticket["text"]
+
+
+@pytest.mark.parametrize(
+    "condition", ["未使用过", "没用过", "没有试用", "没试用过", "包装没丢", "吊牌没剪"]
+)
+def test_negative_use_is_not_a_positive_finding(client, condition):
+    assert ask(client, condition + "，没拆封能退吗")["route"] == "RAG"
+
+
+def test_usage_after_return_question_and_exchange_receipt(client):
+    assert ask(client, "能退吗")["route"] == "追问"
+    used = ask(client, "用了两次", "")
+    assert used["order"] == "A101" and used["reason"] == "商品状态待核实"
+    assert ask(client, "未拆封", "")["route"] == "人工"
+    assert ask(client, "可以换小号吗")["route"] == "RAG"
+    result = ask(client, "包装扔了，没穿过", "")
+    sheet = client.get("/api/handoff/" + result["id"]).raise_for_status().json()["text"]
+    assert "优先核实　包装完整性" in sheet.splitlines()
+    assert "确认库存" in sheet and "穿洗情况" not in sheet
+
+
+def test_using_a_coupon_is_not_use_of_the_product():
+    assert not engine.condition_checks("买的时候已经使用过优惠券")
+    assert engine.condition_checks("用了券，商品也用过") == ["商品使用情况"]
