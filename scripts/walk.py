@@ -231,5 +231,11 @@ with sync_playwright() as pw:
     expect(page.locator(".ticket [data-copy]")).to_be_hidden()
     page.click(".ticket [data-close]")
     expect(page.locator(".ticket")).to_have_count(0)
+    for width in [1400, 390, 320]:
+        page.set_viewport_size({"width": width, "height": 860})
+        send("大号能换成小号吗", "库存")
+        send("已经穿过了", "商品状态待核实")
+        assert page.locator(".bubble").last.locator("[data-handoff]").count() == 1
+        assert page.locator("body").evaluate("el=>el.scrollWidth<=innerWidth")
     assert not errors, errors
     b.close()

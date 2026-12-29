@@ -292,14 +292,26 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             q, remaining = choice
     # Keep the intent for a new order but never carry over the old item's state.
     switched = bool(prev.get("order") and oid and oid != prev["order"])
+    previous_topics = topics(prev.get("q", ""))
+    exchange = previous_topics == ["replace"]
     condition_reply = (
         len(q) <= 24
-        and "return" in topics(prev.get("q", ""))
+        and ("return" in previous_topics or exchange)
         and (
-            used_item(q) or NOT_USED.search(q) or packaging_states(q) or "吊牌完整" in q
+            used_item(q)
+            or NOT_USED.search(q)
+            or packaging_states(q)
+            or "吊牌完整" in q
+            or (
+                exchange
+                and (
+                    exchange_needs_review(q)
+                    or re.search(rf"{NEGATIVE}(?:试用|使用|用)过?|包装完整|吊牌还在", q)
+                )
+            )
         )
         and topics(q) in ([], ["return"])
-        and not re.search("退货|能退|可以退|无理由|退掉|退回", q)
+        and not EXPLICIT_RETURN.search(q)
     )
     follow = (
         (condition_reply or (followup(q) and not packaging_states(q)))
@@ -309,12 +321,24 @@ def ask(u, a, *, login_scope="offline", replaying=False):
     if follow:
         prior = prev["q"]
         if switched:
-            prior = "这单能退吗？" if "return" in topics(prior) else SIZE.sub("", prior)
+            if exchange:
+                # Discard the previous SKU, requested size and item condition.
+                prior = "可以换货吗？"
+            else:
+                prior = (
+                    "这单能退吗？"
+                    if "return" in previous_topics
+                    else SIZE.sub("", prior)
+                )
         if packaging_states(q):
             prior = without_packaging(prior)
             if "return" in topics(prev["q"]) and "return" not in topics(prior):
                 prior += "能退吗？"
-        if SIZE.search(q):
+        if exchange and re.fullmatch(r"(?:那|换成)?(?:大号|小号|标准装)呢?[？?]*", q):
+            # Only replace the target. The stated original size remains a constraint.
+            prior = EXCHANGE_TARGET.sub("换货", prior)
+            q = "换成" + SIZE.search(q)[0]
+        elif SIZE.search(q):
             prior = SIZE.sub("", prior)
         q = (prior + " " + orders.ORDER_ID.sub("", q)).strip()
         oid = oid or prev.get("order", "")

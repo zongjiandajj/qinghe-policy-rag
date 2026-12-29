@@ -1748,3 +1748,52 @@ def test_impact_rechecks_access_and_policy_after_reading_history(
     response = client.get("/api/impact/" + key)
     assert response.status_code == (403 if changed == "scope" else 409)
     assert "history" not in response.json()
+
+
+@pytest.mark.parametrize(
+    "reply", ["已经穿过了", "包装丢了", "吊牌剪掉了", "用过了", "没洗但穿了"]
+)
+def test_exchange_followup_checks_the_same_item(client, reply):
+    assert ask(client, "大号能换成小号吗")["route"] == "RAG"
+    response = ask(client, reply, "")
+    assert response["order"] == "A101"
+    assert response["reason"] == "商品状态待核实"
+    assert response["handoff"]["candidates"] == ["A-WEAR-06-v1"]
+    assert response["trace"]["topics"] == ["replace"]
+    assert ask(client, "未拆封", "")["route"] == "人工"
+    assert ask(client, "那大号呢", "")["route"] == "人工"
+
+
+@pytest.mark.parametrize(
+    "reply", ["没用过", "还没穿", "包装完整", "未拆封", "吊牌还在"]
+)
+def test_exchange_clarification_cannot_become_return(client, reply):
+    assert ask(client, "能换货吗，已拆封又说未拆封")["route"] == "追问"
+    answer = ask(client, reply, "")
+    assert answer["order"] == "A101"
+    assert answer["trace"]["topics"] == ["replace"]
+    if reply == "未拆封":
+        assert answer["route"] == "RAG"
+    else:
+        assert answer["route"] == "追问"
+
+
+def test_exchange_switch_forgets_target_and_usage_but_keeps_topic(client):
+    assert ask(client, "穿过了，大号能换成小号吗")["route"] == "人工"
+    other = ask(client, "A103", "")
+    assert other["route"] == "RAG" and other["order"] == "A103"
+    assert other["trace"]["question"] == "可以换货吗？"
+    target = ask(client, "换成大号呢", "")
+    assert target["trace"]["filters"]["size"] == "小号"
+    assert target["trace"]["topics"] == ["replace"]
+    assert target["route"] == "RAG"
+
+
+def test_exchange_cannot_override_an_explicit_return_or_borrow_other_session(client):
+    assert ask(client, "能换小号吗")["route"] == "RAG"
+    assert not ask(client, "穿过了", "", session="other")["order"]
+    result = ask(client, "没穿过，能否退", "")
+    assert not result["order"] and result["trace"]["topics"] == ["return"]
+    assert ask(client, "能换货吗")["route"] == "RAG"
+    other = client.post("/api/ask", json=dict(q="包装丢了", shop="B", cat="wear"))
+    assert not other.raise_for_status().json()["order"]
