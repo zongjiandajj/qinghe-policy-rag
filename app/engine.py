@@ -12,7 +12,11 @@ from .coverage import return_window
 from .data import ORDERS, TODAY
 
 # Match a negated phrase as a whole so “没拆封” never counts as “拆封”.
+NEGATIVE = r"(?:还没(?:有)?|没(?:有)?|未|从未|尚未)"
+# Consume tag phrases before interpreting the same verb as unboxing.
+TAG = rf"(?:吊牌(?:还|也|并)?(?:{NEGATIVE}|已经|已)?拆(?:掉|下|过|了)?|(?:{NEGATIVE}|已经|已)?拆(?:掉|下|过|了)?吊牌)"
 PACKAGING = re.compile(
+    rf"(?P<tag>{TAG})|"
     r"(?P<closed>(?:还没(?:有)?|没(?:有)?|尚未|未)(?:拆封|拆开|开封|打开|撕开|拆|开过)(?:过|了)?)"
     r"|(?:已经|已)?(?:拆封|拆开|开封|打开|撕开|拆了|(?:盒子|外盒|包装|封条|袋子)(?:撕掉|拆掉|开过|撕了))(?:过|了)?"
 )
@@ -20,7 +24,15 @@ SIZE = re.compile("大号|小号|标准装")
 
 
 def packaging_states(q):
-    return {"closed" if m["closed"] else "open" for m in PACKAGING.finditer(q)}
+    return {
+        "closed" if m["closed"] else "open"
+        for m in PACKAGING.finditer(q)
+        if not m["tag"]
+    }
+
+
+def without_packaging(q):
+    return PACKAGING.sub(lambda m: m[0] if m["tag"] else "", q)
 
 
 def followup(q):
@@ -29,7 +41,7 @@ def followup(q):
             r"(?:订单[号是：: ]*)?[ABab]\d{3,}[呢吗？? ]*|(?:那|换成)?(?:这单|这笔|这款|大号|小号|标准装)呢?[？?]*",
             q,
         )
-        or PACKAGING.fullmatch(q.rstrip("呢吗。？！?! "))
+        or (packaging_states(q) and PACKAGING.fullmatch(q.rstrip("呢吗。？！?! ")))
     )
 
 
@@ -96,7 +108,6 @@ def policy_remainder(q):
 
 
 # Keep each negation tied to its verb. “没洗过，但穿了一天” still needs review.
-NEGATIVE = r"(?:还没(?:有)?|没(?:有)?|未|从未|尚未)"
 REMOVE_TAG = r"(?:剪|摘|撕|扯|拆)(?:掉|下|了|过)?"
 NOT_USED = re.compile(
     rf"{NEGATIVE}(?:(?:把|将)?吊牌)?(?:{REMOVE_TAG}(?:吊牌|标)?|穿洗|穿过?|洗过?|下过?水)"
@@ -104,7 +115,7 @@ NOT_USED = re.compile(
 )
 USED = re.compile(
     r"穿(?:过|了|出门|上了|洗过)|洗(?:过|了)|已穿洗|下过?水|"
-    r"吊牌[^，,。！？?\s]{0,4}(?:掉|剪|丢|不在|不见|找不到|没了|遗失|损坏|脱落|撕|摘|扯|拆下)"
+    r"吊牌[^，,。！？?\s]{0,4}(?:掉|剪|丢|不在|不见|找不到|没了|遗失|损坏|脱落|撕|摘|扯|拆下|拆了|拆掉|已拆|已经拆)"
     rf"|剪标|剪.{{0,2}}吊牌|{REMOVE_TAG}了?吊牌"
 )
 
@@ -124,7 +135,7 @@ def multi_order_intent(q, wants):
         return "这单能退吗？"
     if wants == ["tracking"] and policy_remainder(q):
         return ""
-    return SIZE.sub("", PACKAGING.sub("", orders.ORDER_ID.sub("", q))).strip()
+    return SIZE.sub("", without_packaging(orders.ORDER_ID.sub("", q))).strip()
 
 
 def action(q, o, parents):
@@ -247,19 +258,26 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             q, remaining = choice
     # Keep the intent for a new order but never carry over the old item's state.
     switched = bool(prev.get("order") and oid and oid != prev["order"])
-    follow = followup(q) or (
+    condition_reply = (
         len(q) <= 24
         and "return" in topics(prev.get("q", ""))
-        and used_item(q)
+        and (
+            used_item(q) or NOT_USED.search(q) or packaging_states(q) or "吊牌完整" in q
+        )
         and topics(q) in ([], ["return"])
         and not re.search("退货|能退|可以退|无理由|退掉|退回", q)
     )
-    if follow and prev and (oid or prev["shop"] == a.shop and prev["cat"] == a.cat):
+    follow = (
+        (condition_reply or (followup(q) and not packaging_states(q)))
+        and prev
+        and (oid or prev["shop"] == a.shop and prev["cat"] == a.cat)
+    )
+    if follow:
         prior = prev["q"]
         if switched:
             prior = "这单能退吗？" if "return" in topics(prior) else SIZE.sub("", prior)
         if packaging_states(q):
-            prior = PACKAGING.sub("", prior)
+            prior = without_packaging(prior)
             if "return" in topics(prev["q"]) and "return" not in topics(prior):
                 prior += "能退吗？"
         if SIZE.search(q):
@@ -439,7 +457,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         "return" in wants
         and not states
         and not used_item(q)
-        and not re.search("吊牌|无理由|包装", q)
+        and ((follow and condition_reply) or not re.search("吊牌|无理由|包装", q))
         and len(wants) == 1
     ):
         return done(

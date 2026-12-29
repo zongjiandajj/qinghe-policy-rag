@@ -1472,3 +1472,53 @@ def test_ambiguous_requests_do_not_assign_actions_to_another_order(client, q):
     assert r["route"] == "追问" and "分别说明" in r["text"] and not r.get("choices")
     picked = ask(client, "B201", "")
     assert picked["trace"]["question"] == "B201" and not picked["refs"]
+
+
+@pytest.mark.parametrize(
+    "reply", ["吊牌没拆", "没有拆吊牌", "吊牌还没拆掉", "吊牌未拆"]
+)
+def test_tag_is_not_a_seal(client, reply):
+    assert not engine.packaging_states(reply)
+    assert ask(client, "这单能退吗", "B201")["route"] == "追问"
+    reply_result = ask(client, reply, "B201")
+    assert "请确认是否已拆封" in reply_result["text"]
+    assert "可申请退货" not in reply_result["text"]
+    assert "不支持" in ask(client, "已拆封", "B201")["text"]
+    assert "不支持" in ask(client, "拆封了，" + reply + "，能退吗", "B201")["text"]
+
+
+@pytest.mark.parametrize(
+    "reply", ["吊牌拆了", "把吊牌拆下来了", "已拆掉吊牌", "吊牌已拆"]
+)
+def test_removed_tag_is_preserved_when_updating_box_state(client, reply):
+    first = ask(client, reply + "，拆封还能退吗")
+    assert first["route"] == "人工" and first["reason"] == "商品状态待核实"
+    later = ask(client, "未拆封")
+    assert later["route"] == "人工" and later["reason"] == first["reason"]
+    assert reply in later["trace"]["question"]
+
+
+@pytest.mark.parametrize(
+    "reply", ["没穿过", "没洗过", "没剪吊牌", "吊牌完整", "吊牌没掉"]
+)
+def test_negative_condition_reply_keeps_unresolved_return_order(client, reply):
+    assert ask(client, "这件能退吗")["route"] == "追问"
+    result = ask(client, reply, "")
+    assert result["order"] == "A101" and result["route"] == "追问"
+    assert result["choices"] == ["未拆封", "已拆封"]
+    assert "可申请" in ask(client, "只拆了外包装", "")["text"]
+
+
+def test_followup_does_not_reset_used_item_or_borrow_unrelated_order(client):
+    assert ask(client, "已经穿过了能退吗")["route"] == "人工"
+    assert ask(client, "没洗过", "")["reason"] == "商品状态待核实"
+    assert ask(client, "物流进度")["route"] == "订单"
+    assert not ask(client, "没洗过", "")["order"]
+
+
+@pytest.mark.parametrize("reply", ["没拆", "已拆封", "吊牌没拆", "吊牌已拆"])
+def test_packaging_reply_cannot_resume_unrelated_tracking(client, reply):
+    assert ask(client, "物流进度")["route"] == "订单"
+    answer = ask(client, reply, "")
+    assert not answer["order"] and answer["route"] != "订单"
+    assert "物流进度" not in answer["trace"]["question"]
