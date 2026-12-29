@@ -1419,3 +1419,56 @@ def test_handoff_general_consultation_cannot_invent_receipt_date(client):
     ticket = client.get("/api/handoff/" + result["id"]).raise_for_status().json()
     assert ticket["policies"] == [] and "未关联" in ticket["text"]
     assert "补充订单号" in ticket["text"] and "2026-12-20" not in ticket["text"]
+
+
+@pytest.mark.parametrize(
+    "condition",
+    ["穿过了", "已经洗了", "吊牌剪了", "衬衫下过水", "吊牌不见了", "已经用过了"],
+)
+def test_pick_order_asks_for_its_own_return_condition(client, condition):
+    first = ask(client, f"A101{condition}，B201能退吗", "")
+    assert first["choices"] == ["A101", "B201"]
+    picked = ask(client, "B201", "")
+    assert condition not in picked["trace"]["question"]
+    assert picked["choices"] == ["未拆封", "已拆封"]
+    answer = ask(client, "已拆封", "B201")
+    assert "不支持" in answer["text"] and answer["order"] == "B201"
+
+
+@pytest.mark.parametrize(
+    "condition",
+    ["吊牌不见了", "吊牌找不到了", "吊牌遗失", "摘掉吊牌", "吊牌撕掉了", "吊牌丢了"],
+)
+def test_missing_tag_does_not_qualify_for_self_service_return(client, condition):
+    result = ask(client, f"拆封了，{condition}，能退货吗")
+    assert result["route"] == "人工" and result["reason"] == "商品状态待核实"
+    assert "return_window" not in result and "可申请" not in result["text"]
+    assert result["trace"]["calls"]["model"] == 0
+    assert ask(client, "这件能退吗", "A101")["route"] == "追问"
+    follow = ask(client, condition, "")
+    assert follow["order"] == "A101" and follow["reason"] == "商品状态待核实"
+
+
+@pytest.mark.parametrize(
+    "state",
+    ["吊牌没掉", "吊牌并没有丢", "吊牌没有遗失", "吊牌没有摘掉", "没把吊牌剪掉"],
+)
+def test_intact_tag_does_not_erase_other_conditions(client, state):
+    result = ask(client, f"{state}，拆封能退吗")
+    assert "可申请" in result["text"] and result["refs"]
+    assert ask(client, f"{state}，但已经洗了，能退吗")["route"] == "人工"
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "A101有质量问题，B201可以退货吗",
+        "A101能退吗，B201能开票吗",
+        "A101快递到哪了？B201已经洗了还能退吗",
+    ],
+)
+def test_ambiguous_requests_do_not_assign_actions_to_another_order(client, q):
+    r = ask(client, q, "")
+    assert r["route"] == "追问" and "分别说明" in r["text"] and not r.get("choices")
+    picked = ask(client, "B201", "")
+    assert picked["trace"]["question"] == "B201" and not picked["refs"]

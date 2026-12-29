@@ -96,17 +96,35 @@ def policy_remainder(q):
 
 
 # Keep each negation tied to its verb. “没洗过，但穿了一天” still needs review.
+NEGATIVE = r"(?:还没(?:有)?|没(?:有)?|未|从未|尚未)"
+REMOVE_TAG = r"(?:剪|摘|撕|扯|拆)(?:掉|下|了|过)?"
 NOT_USED = re.compile(
-    r"(?:还没(?:有)?|没(?:有)?|未|从未|尚未)(?:穿洗|穿过?|洗过?|下过?水|剪(?:掉|过)?(?:吊牌|标)?)"
+    rf"{NEGATIVE}(?:(?:把|将)?吊牌)?(?:{REMOVE_TAG}(?:吊牌|标)?|穿洗|穿过?|洗过?|下过?水)"
+    rf"|吊牌(?:也|还|并)?{NEGATIVE}(?:掉|丢失?|遗失|损坏|脱落)"
 )
 USED = re.compile(
     r"穿(?:过|了|出门|上了|洗过)|洗(?:过|了)|已穿洗|下过?水|"
-    r"吊牌[^，,。！？?\s]{0,4}(?:掉|剪|丢|不在|没了|损坏)|剪标|剪.{0,2}吊牌"
+    r"吊牌[^，,。！？?\s]{0,4}(?:掉|剪|丢|不在|不见|找不到|没了|遗失|损坏|脱落|撕|摘|扯|拆下)"
+    rf"|剪标|剪.{{0,2}}吊牌|{REMOVE_TAG}了?吊牌"
 )
 
 
 def used_item(q):
     return bool(USED.search(NOT_USED.sub(" ", q)))
+
+
+SPECIAL_CASE = re.compile("赔付|转人工|损坏|质量问题|破损|直接退款|帮我退|执行退款")
+
+
+def multi_order_intent(q, wants):
+    """Do not assign one order's details or requested action to another."""
+    if SPECIAL_CASE.search(q) or len(wants) != 1:
+        return ""
+    if wants == ["return"]:
+        return "这单能退吗？"
+    if wants == ["tracking"] and policy_remainder(q):
+        return ""
+    return SIZE.sub("", PACKAGING.sub("", orders.ORDER_ID.sub("", q))).strip()
 
 
 def action(q, o, parents):
@@ -233,7 +251,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         len(q) <= 24
         and "return" in topics(prev.get("q", ""))
         and used_item(q)
-        and not topics(q)
+        and topics(q) in ([], ["return"])
+        and not re.search("退货|能退|可以退|无理由|退掉|退回", q)
     )
     if follow and prev and (oid or prev["shop"] == a.shop and prev["cat"] == a.cat):
         prior = prev["q"]
@@ -269,6 +288,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         topics=wants,
     )
     lapse("鉴权与分流", start)
+
+    shared = multi_order_intent(q, wants) if multiple else None
 
     def done(route, msg, refs=None, why="", key=None, *, choices=(), pending=""):
         refs = refs or []
@@ -320,12 +341,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         if choices and not replaying:
             r["choices"] = list(choices)
         if not replaying:
-            context_q = orders.ORDER_ID.sub("", q)
-            if multiple:
-                # An attribute in a multi-order request may describe another item.
-                context_q = SIZE.sub("", PACKAGING.sub("", context_q))
-                if "return" in wants and "return" not in topics(context_q):
-                    context_q += "能退吗？"
+            context_q = shared if multiple else orders.ORDER_ID.sub("", q)
             db.cache.set(
                 sess,
                 dict(
@@ -374,13 +390,13 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         return done("人工", "暂时无法确认，请转交专员核实。", refs, why)
 
     if multiple:
-        choices = list(dict.fromkeys(typed)) if wants else []
+        if not shared:
+            return done("追问", "请一次核对一笔订单，分别说明订单号和对应问题。")
+        choices = list(dict.fromkeys(typed))
         return done("追问", "请一次核对一笔订单，先提供一个订单号。", choices=choices)
     if re.search("另(?:一)?(?:个包裹|笔订单|单货)", q):
         return done("追问", "涉及不同订单，请分别提供订单号和对应问题。")
-    if not wants or re.search(
-        "赔付|转人工|损坏|已使用|用过了|质量问题|破损|直接退款|帮我退|执行退款", q
-    ):
+    if not wants or SPECIAL_CASE.search(q) or re.search("已使用|用过了", q):
         return human("需要核实诉求或人工处理")
     if not oid and any(x in wants for x in ("return", "tracking", "replace")):
         return done("追问", "请提供订单号，我来核对店铺、商品和签收时间。")

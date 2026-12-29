@@ -101,6 +101,12 @@ with sync_playwright() as pw:
     send("这单拆封了还能退吗？", "不支持")
     send("还没拆开", "未拆封且满足")
     send("已经开封了。", "不支持")
+    send("A101衬衫洗过了，B201还能退吗", "一次核对一笔")
+    page.click('[data-choice="B201"]')
+    expect(page.locator(".choices button")).to_have_text(["未拆封", "已拆封"])
+    page.click('[data-choice="已拆封"]')
+    expect(page.locator(".bubble").last).to_contain_text("不支持")
+    assert page.input_value("#order") == "B201"
     send("A101 和 A103 的退款进度", "一次核对一笔")
     assert page.input_value("#order") == ""
     send("这单呢", "订单号")
