@@ -341,15 +341,24 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             if policy:
                 r["return_window"] = t["return_window"] = return_window(o, policy)
         if route == "人工":
+            from .handoff import known
+
             r["handoff"] = dict(
-                known=t["filters"], candidates=[p["id"] for p in refs], check=why
+                known=known(t["filters"], oid),
+                candidates=[p["id"] for p in refs],
+                check=why,
             )
         if not replaying and key and refs and route != "人工":
             db.cache.set(key, dict(ids=t["verified"], text=msg))
         lapse("总计", start)
         t.update(route=route, reason=why, answer_digest=db.digest(msg))
+        audit = dict(user=u["id"], ts=time.time(), trace=t)
+        if route == "人工" and not replaying:
+            audit["handoff_scope"] = db.digest([login_scope, t["id"]])
+            if "snapshot" in t:
+                audit["handoff_policies"] = db.digest(relevant)
         with db.engine.begin() as c:
-            db.put(c, db.audit, t["id"], dict(user=u["id"], ts=time.time(), trace=t))
+            db.put(c, db.audit, t["id"], audit)
         print(
             json.dumps(
                 dict(id=t["id"], route=route, ms=t["ms"], reason=why),

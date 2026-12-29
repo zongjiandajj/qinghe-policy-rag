@@ -1359,3 +1359,63 @@ def test_mixed_policy_keeps_item_state_and_manual_review(client):
     assert ask(client, "另一项呢", "A102")["order"] == "A102"
     for plain in ["我的退款到账了吗", "退款前的快递到哪了", "快递到哪了，谢谢"]:
         assert "next_query" not in ask(client, plain)
+
+
+def test_login_does_not_prefetch_order_progress(client):
+    data = client.post("/api/login/one").json()
+    assert data["orders"] and all(
+        set(order) == {"id", "shop", "cat", "size", "item", "received", "bought"}
+        for order in data["orders"]
+    )
+    assert "审核中" in ask(client, "退款进度")["text"]
+
+
+def test_handoff_redacts_input_and_keeps_evidence_for_the_same_login(client):
+    login(client, "one")
+    result = ask(client, "微信abc998877 电话13800000000，穿过了，拆封还能退货吗")
+    assert result["route"] == "人工" and "trace" not in result
+    endpoint = "/api/handoff/" + result["id"]
+    snapshot = db.rows(db.audit), dict(db.cache.local)
+    ticket = client.get(endpoint).raise_for_status().json()
+    assert snapshot == (db.rows(db.audit), dict(db.cache.local))
+    body = ticket["text"]
+    assert "A101" in body and "2026-12-17" in body and "吊牌" in body
+    assert ticket["policies"] == ["A-WEAR-01-v2"] and "A-WEAR-01-v2" in body
+    for raw in ["13800000000", "abc998877", "审核中", "shipping", "允许退货", "trace"]:
+        assert raw not in json.dumps(ticket, ensure_ascii=False)
+    old = client.headers["authorization"]
+    login(client, "one")
+    assert client.get(endpoint).status_code == 404
+    login(client)
+    assert client.get(endpoint).status_code == 404
+    client.headers["authorization"] = old
+    assert client.get(endpoint).json() == ticket
+    with db.engine.begin() as conn:
+        u = db.get(conn, db.users, "one")
+        db.update(conn, db.users, "one", dict(u, scopes=[]))
+    assert client.get(endpoint).status_code == 404
+
+
+def test_handoff_rejects_changed_policy_replay_or_non_manual_answer(client):
+    source = ask(client, "穿过了，拆封还能退货吗")
+    replayed = client.post("/api/replay/" + source["id"]).raise_for_status().json()
+    assert client.get("/api/handoff/" + replayed["after"]["id"]).status_code == 404
+    normal = ask(client, "拆封能退吗")
+    assert client.get("/api/handoff/" + normal["id"]).status_code == 404
+    assert client.get("/api/handoff/missing").status_code == 404
+    client.post("/api/withdraw/A-WEAR-02-v1").raise_for_status()
+    assert client.get("/api/handoff/" + source["id"]).status_code == 200
+    client.post("/api/withdraw/A-WEAR-01-v2").raise_for_status()
+    stale = client.get("/api/handoff/" + source["id"])
+    assert stale.status_code == 409 and "重新" in stale.json()["detail"]
+    assert "A-WEAR-01-v2" not in stale.text
+
+
+def test_handoff_general_consultation_cannot_invent_receipt_date(client):
+    client.post("/api/withdraw/A-WEAR-02-v1").raise_for_status()
+    result = ask(client, "退货运费谁承担", "")
+    assert result["route"] == "人工"
+    assert not result["handoff"]["known"].get("received")
+    ticket = client.get("/api/handoff/" + result["id"]).raise_for_status().json()
+    assert ticket["policies"] == [] and "未关联" in ticket["text"]
+    assert "补充订单号" in ticket["text"] and "2026-12-20" not in ticket["text"]

@@ -1,0 +1,90 @@
+"""A read-only handoff sheet, rebuilt from a manual answer for its original login."""
+
+from . import store as db
+from .data import CATS, ORDERS, SHOPS
+from .govern import TOPICS
+
+INSTRUCTIONS = {
+    "商品状态待核实": "核对拆封、穿洗和吊牌状态，必要时索取商品照片。",
+    "模拟订单系统未查到进度": "向订单系统核实处理记录和更新时间，不推断进度。",
+    "有效政策冲突": "请运营确认适用版本及例外条件，暂缓作出承诺。",
+    "缺少适用条款": "请运营补查适用日期、规格及当前有效版本。",
+    "前五条证据不足": "按主题查阅完整条款，核实是否遗漏例外条件。",
+    "需要核实诉求或人工处理": "确认具体诉求和商品情况，涉及退款或赔付时转专员处理。",
+}
+
+
+def known(filters, oid):
+    fields = ("shop", "cat", "size")
+    if oid:
+        fields += ("item", "bought", "received", "id")
+    return {k: filters[k] for k in fields if k in filters}
+
+
+def build(key, user, login_scope):
+    with db.engine.connect() as conn:
+        record = db.get(conn, db.audit, key) or {}
+    trace = record.get("trace", {})
+    filters = trace.get("filters")
+    db.require(
+        record.get("user") == user["id"]
+        and record.get("handoff_scope") == db.digest([login_scope, key])
+        and trace.get("route") == "人工"
+        and db.allowed(user, filters),
+        "交接记录不可用",
+        404,
+    )
+    oid = trace["order"]
+    facts = known(filters, oid)
+    if oid:
+        current = ORDERS.get(oid)
+        db.require(
+            current and known(current, oid) == facts,
+            "订单信息已变化，请重新提问",
+            409,
+        )
+    reason = trace.get("reason", "")
+    topics = dict(TOPICS, tracking="订单进度")
+    subject = "、".join(topics[t] for t in trace["topics"] if t in topics)
+    ids = trace.get("verified", [])
+    instructions = INSTRUCTIONS.get(
+        reason, "请人工查阅有效条款并核实依据，暂缓作出承诺。"
+    )
+    lines = [
+        f"青禾 · 人工交接单　{key}",
+        f"范围　{SHOPS[facts['shop']]} · {CATS[facts['cat']]}",
+        "咨询主题　" + (subject or "待核实"),
+        "关联订单　" + (oid or "未关联"),
+    ]
+    if oid:
+        lines.extend(
+            [
+                f"商品　{facts['item']} · {facts['size']}",
+                f"购买日　{facts['bought']}　签收日　{facts['received']}",
+            ]
+        )
+    else:
+        lines.append("请补充订单号，再确认日期和规格。")
+    lines.extend(
+        [
+            "可核对条款　" + ("、".join(ids) or "暂无"),
+            "转交原因　" + (reason if reason in INSTRUCTIONS else "依据不足或状态变化"),
+            "下一步　" + instructions,
+        ]
+    )
+    # Never reissue an old reference after a withdrawal or a change in eligibility.
+    current = db.identity(user["id"])
+    db.require(db.allowed(current, filters), "交接记录不可用", 404)
+    if "snapshot" in trace:
+        docs = [
+            p for p in db.snapshot(current, filters) if p["topic"] in trace["topics"]
+        ]
+        db.require(
+            db.digest(docs) == record.get("handoff_policies")
+            and set(ids) <= {p["id"] for p in docs},
+            "适用政策已变化，请重新提问后生成交接单",
+            409,
+        )
+    else:
+        db.require(not ids, "条款依据无法核对，请重新提问", 409)
+    return dict(text="\n".join(lines), policies=ids)

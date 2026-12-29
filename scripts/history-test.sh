@@ -103,10 +103,21 @@ with TestClient(app) as c:
     c.headers["authorization"] = c.post("/api/login/ops").raise_for_status().json()["token"]
     assert not status("另一项呢")["refs"]
     c.headers["authorization"] = first_token
+    manual = status("剪掉吊牌了，拆封还能退吗", "A101")
+    sheet = "/api/handoff/" + manual["id"]
+    assert "吊牌" in c.get(sheet).raise_for_status().json()["text"]
+    c.headers["authorization"] = c.post("/api/login/ops").raise_for_status().json()["token"]
+    assert c.get(sheet).status_code == 404
+    c.headers["authorization"] = first_token
+    mixed = status("快递到哪了？退货运费谁承担", "A101")
     key = "A-WEAR-02-v1"
     impact = c.get("/api/impact/" + key).raise_for_status().json()
     assert impact["gaps"] == 4
     c.post("/api/withdraw/" + key, headers={"X-Policy-Snapshot": impact["stamp"]}).raise_for_status()
+    assert c.get(sheet).status_code == 200
+    c.post("/api/withdraw/A-WEAR-01-v2").raise_for_status()
+    assert c.get(sheet).status_code == 409
+    print("PASS MySQL / Redis: handoff limited to original login and current snapshot")
     policy = status("另一项呢")
     assert policy["order"] == "A101" and policy["reason"] == "缺少适用条款"
     assert not policy["refs"] and policy["route"] == "人工"

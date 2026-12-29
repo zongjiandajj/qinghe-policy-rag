@@ -176,5 +176,37 @@ with sync_playwright() as pw:
     page.select_option("#order", "A101")
     send("没洗过，但穿了一天，拆封的能退吗", "商品状态待核实")
     assert not page.locator(".bubble").last.locator(".window").count()
+    # Never modify the machine clipboard during browser verification.
+    page.evaluate("""Object.defineProperty(navigator, 'clipboard', { configurable: true,
+        value: {writeText: async text => {window.copiedSheet = text;}}})""")
+    page.locator("[data-handoff]").last.click()
+    expect(page.locator(".ticket pre")).to_contain_text("A-WEAR-01-v2")
+    expect(page.locator(".ticket pre")).to_contain_text("吊牌")
+    for width in [390, 320, 1400]:
+        page.set_viewport_size({"width": width, "height": 860})
+        assert page.locator(".ticket").evaluate("el=>el.scrollWidth<=el.clientWidth")
+        if width == 390:
+            page.screenshot(path=out / "handoff.png")
+    page.click(".ticket [data-copy]")
+    expect(page.locator(".ticket small")).to_contain_text("已复制交接单")
+    assert (
+        page.evaluate("window.copiedSheet") == page.locator(".ticket pre").inner_text()
+    )
+    page.evaluate(
+        "() => {navigator.clipboard.writeText = async () => {throw Error('denied')}}"
+    )
+    page.click(".ticket [data-copy]")
+    expect(page.locator(".ticket small")).to_contain_text("手动复制")
+    assert "商品状态待核实" in page.evaluate("window.getSelection().toString()")
+    page.route(
+        "**/api/handoff/*",
+        lambda r: r.fulfill(status=409, json={"detail": "政策已变，请重新提问"}),
+    )
+    page.click(".ticket [data-copy]")
+    expect(page.locator(".ticket small")).to_contain_text("政策已变")
+    expect(page.locator(".ticket pre")).to_be_empty()
+    expect(page.locator(".ticket [data-copy]")).to_be_hidden()
+    page.click(".ticket [data-close]")
+    expect(page.locator(".ticket")).to_have_count(0)
     assert not errors, errors
     b.close()

@@ -631,3 +631,27 @@ summary.rank-line b::before { content:"＋ "; color:var(--green); }
 }
 
 .tracking-next button { max-width:100%; white-space:normal; overflow-wrap:anywhere; text-align:left; }
+dialog.ticket {
+  width: min(480px, 92vw);
+  max-height: 90vh;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid #d9e4df;
+  border-radius: 16px;
+  color: #183932;
+}
+.ticket::backdrop { background: #163e375e; }
+.ticket .row { justify-content: space-between; }
+.ticket p, .ticket small { display:block; margin: 12px 0 0; color:#516762; font-size:13px; }
+.ticket pre {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  background:#f1f7f4;
+  border-left:3px solid #23705c;
+  padding:14px;
+  font-family:inherit;
+  font-size:14px;
+  line-height:1.85;
+  margin:14px 0;
+}
+.ticket [data-copy] { background:#155f51; color:white; }

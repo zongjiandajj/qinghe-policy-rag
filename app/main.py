@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from redis.exceptions import RedisError
 
-from . import engine, govern
+from . import engine, govern, handoff
 from . import store as db
 from .data import CATS, ORDERS, SHOPS, TODAY
 
@@ -99,7 +99,7 @@ def login(key: str):
     return dict(
         token=token,
         user=u,
-        orders=[o for o in ORDERS.values() if db.allowed(u, o)],
+        orders=[handoff.known(o, o["id"]) for o in ORDERS.values() if db.allowed(u, o)],
         shops=SHOPS,
         cats=CATS,
         today=TODAY,
@@ -112,6 +112,12 @@ def login(key: str):
 def ask(a: engine.Ask, u=Depends(user), authorization: str = Header("")):
     # Identical mock operators may have independent browser logins.
     return engine.ask(u, a, login_scope=db.digest(authorization))
+
+
+@app.get("/api/handoff/{key}")
+def sheet(key: str, u=Depends(user), authorization: str = Header("")):
+    data = handoff.build(key, u, db.digest(authorization))
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/source/{key}")

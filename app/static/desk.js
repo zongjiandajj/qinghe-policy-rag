@@ -29,6 +29,7 @@ async function api(path, body, snapshot) {
   return obj;
 }
 function reset() {
+  document.querySelector("dialog.ticket")?.close();
   epoch++;
   session = crypto.randomUUID();
   last = null;
@@ -217,7 +218,8 @@ async function send(q, preserveDraft = false) {
             "<br>商品规格　" + esc(r.handoff.known.size || "待确认") +
             "<br>签收日期　" + esc(r.handoff.known.received || "待确认") +
             "<br>可见条款　" + esc(r.handoff.candidates.join("、") || "暂无") +
-            "<br>待核实　" + esc(r.handoff.check) + "</p></details>"
+            "<br>待核实　" + esc(r.handoff.check) + "</p></details>" +
+            '<button type="button" data-handoff="' + esc(r.id) + '">核对并生成交接单</button>'
           : "") +
         (r.trace ? "<small>" + r.trace.ms["总计"] + " ms</small>" : ""),
     );
@@ -230,7 +232,61 @@ async function send(q, preserveDraft = false) {
     }
   }
 }
+async function handoff(button) {
+  const visit = epoch, key = button.dataset.handoff;
+  button.disabled = true;
+  try {
+    const read = () => api("handoff/" + encodeURIComponent(key));
+    const ticket = await read();
+    if (visit !== epoch || !button.isConnected) return;
+    const panel = document.createElement("dialog");
+    panel.className = "ticket";
+    panel.setAttribute("aria-label", "人工交接单");
+    panel.innerHTML = `<div class="row"><h2>人工交接单</h2><button type="button" data-close>关闭</button></div>
+      <p>仅含必要订单信息和待核实事项，未附买家原话。</p>
+      <pre tabindex="0"></pre>
+      <button type="button" data-copy>再次核对并复制</button>
+      <small role="status">仅复制到本机，不会发送给他人。</small>`;
+    const text = panel.querySelector("pre"), copy = panel.querySelector("[data-copy]");
+    const notice = panel.querySelector("small");
+    text.textContent = ticket.text;
+    panel.querySelector("[data-close]").onclick = () => panel.close();
+    panel.onclose = () => panel.remove();
+    copy.onclick = async () => {
+      copy.disabled = true;
+      try {
+        const checked = await read();
+        if (!panel.open || visit !== epoch) return;
+        if (checked.text !== ticket.text) throw Error("信息已变化，请重新提问");
+        try {
+          await navigator.clipboard.writeText(checked.text);
+          notice.textContent = "已复制交接单，请在转交前复核。";
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          notice.textContent = "浏览器未允许复制，已选中内容，请手动复制。";
+        }
+      } catch (error) {
+        text.textContent = "";
+        copy.hidden = true;
+        notice.textContent = error.message || "核对失败，请重新提问";
+      } finally {
+        copy.disabled = false;
+      }
+    };
+    document.body.append(panel);
+    panel.showModal();
+  } catch (error) {
+    if (visit === epoch) warn(error.message || "生成失败，请重新提问");
+  } finally {
+    button.disabled = false;
+  }
+}
 $("feed").onclick = (e) => {
+  if (e.target.dataset.handoff) return handoff(e.target);
   if (e.target.dataset.choice) return send(e.target.dataset.choice, true);
   if (e.target.dataset.key) source(e.target.dataset.key);
 };
