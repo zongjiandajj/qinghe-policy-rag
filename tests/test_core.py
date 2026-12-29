@@ -2113,3 +2113,69 @@ def test_manual_citation_does_not_become_an_approval(client):
         entry.pop("citation_scope", None)
         db.update(c, db.audit, answer["id"], entry)
     assert client.get(citation_url(answer)).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "question,expected",
+    [
+        ("快递到哪了，洗过了，拆封了还能退吗", "物流进度"),
+        ("退款进度，未拆封能退吗", "退款进度"),
+        ("未拆封能换成小号吗？我的退款到账了吗", "退款进度"),
+        ("快递到哪了，联系人小青的发票怎么开", "物流进度"),
+    ],
+)
+@pytest.mark.parametrize("q,oid", [("A103", ""), ("这单呢", "A103")])
+def test_switch_order_carries_only_the_tracking_intent(
+    client, question, expected, q, oid
+):
+    old = ask(client, question)
+    assert old["order"] == "A101" and old["next_kind"] == "policy"
+    new = ask(client, q, oid)
+    assert new["order"] == "A103" and new["route"] == "订单"
+    assert new["trace"]["question"] == expected
+    assert "next_query" not in new and not new["refs"]
+    assert ("已签收" if expected == "物流进度" else "已于 12 月 19 日到账") in new[
+        "text"
+    ]
+    after = client.post("/api/replay/" + new["id"]).raise_for_status().json()["after"]
+    assert after["question"] == expected and after["order"] == "A103"
+    assert not ask(client, "另一项呢", "")["refs"]
+
+
+def test_cross_shop_tracking_can_never_attach_old_deferred_policy(client):
+    start = ask(client, "我的退款和物流进度，剪掉吊牌还能退吗")
+    assert start["choices"] == ["退款进度", "物流进度"]
+    new = ask(client, "B201", "")
+    assert new["order"] == "B201" and new["choices"] == start["choices"]
+    assert new["trace"]["question"] == "退款和物流进度"
+    assert "尚未发起" in ask(client, "先查退款", "B201")["text"]
+    second = ask(client, "另一项呢", "B201")
+    assert "已签收" in second["text"] and "next_query" not in second
+    assert not ask(client, "另一项呢", "B201")["refs"]
+
+
+def test_first_selection_and_same_order_keep_pending_policy(client):
+    question = "快递到哪了，洗过了，拆封还能退吗"
+    assert ask(client, question, "")["route"] == "追问"
+    first = ask(client, "A101", "")
+    assert "洗过了" in first["next_query"]
+    again = ask(client, "这单呢", "A101")
+    assert first["next_query"] == again["next_query"]
+    assert ask(client, "另一项呢", "A101")["reason"] == "商品状态待核实"
+
+
+def test_unsafe_prior_request_is_not_replayed_as_tracking_on_order_switch(client):
+    assert ask(client, "快递到哪了，帮我直接退款")["route"] == "人工"
+    answer = ask(client, "A103", "")
+    assert answer["route"] != "订单" and not answer["refs"]
+    assert answer["trace"]["question"] == "A103"
+    assert (
+        client.post("/api/replay/" + answer["id"]).json()["changes"]["answer"] == "same"
+    )
+
+
+def test_size_reply_cannot_reassign_prior_progress_and_condition(client):
+    assert ask(client, "快递到哪了，穿过了还能退吗")["next_kind"] == "policy"
+    result = ask(client, "小号呢", "A103")
+    assert "next_query" not in result and result["route"] != "订单"
+    assert "穿过了" not in result["trace"]["question"]

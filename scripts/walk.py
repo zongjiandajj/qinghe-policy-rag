@@ -185,6 +185,15 @@ with sync_playwright() as pw:
         page.click(".tracking-next button")
         expect(page.locator(".bubble").last).to_contain_text("吊牌")
         expect(page.locator(".tracking-next")).to_have_count(0)
+    for width in (1400, 390, 320):
+        page.set_viewport_size({"width": width, "height": 844})
+        page.select_option("#order", "A101")
+        send("快递到哪了，洗过了，拆封还能退吗", "已签收")
+        expect(page.locator(".tracking-next")).to_contain_text("洗过了")
+        send("A103", "已签收")
+        assert page.input_value("#order") == "A103"
+        assert not page.locator(".tracking-next").count()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.select_option("#role", "one")
     page.wait_for_function("document.querySelectorAll('#scope option').length===1")
     assert page.locator("nav button:visible").count() == 1

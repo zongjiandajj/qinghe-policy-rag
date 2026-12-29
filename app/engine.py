@@ -348,7 +348,24 @@ def ask(u, a, *, login_scope="offline", replaying=False):
     )
     if follow:
         prior = prev["q"]
-        if switched:
+        if previous_topics == ["tracking"]:
+            # Never attach a deferred question from the last parcel to a new one.
+            # Keep only the new selector for replay if no status is safe.
+            if SIZE.search(q):
+                prior = ""
+            elif switched:
+                fields = orders.tracking_fields(prior)
+                if SPECIAL_CASE.search(prior) or re.search("已使用|用过了", prior):
+                    prior = q
+                elif len(fields) == 2:
+                    prior = "退款和物流进度"
+                else:
+                    prior = "退款进度" if fields == ["refund"] else "物流进度"
+                q = ""
+            else:
+                # Selecting the first or same order adds no words to the policy.
+                q = ""
+        elif switched:
             if exchange:
                 # Discard the previous SKU, requested size and item condition.
                 prior = "可以换货吗？"
