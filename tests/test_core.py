@@ -1927,3 +1927,90 @@ def test_handoff_only_rechecks_the_chosen_missing_progress(client, monkeypatch):
     monkeypatch.setitem(engine.ORDERS["A102"], "refund", "审核中")
     assert client.get(endpoint).status_code == 409
     assert "已签收" in ask(client, "另一项呢", "A102")["text"]
+
+
+def test_online_verification_receives_policy_facts_without_buyer_message(
+    client, monkeypatch
+):
+    import httpx
+
+    calls = []
+    monkeypatch.setenv("QH_ENDPOINT", "http://localhost:18080/v1")
+
+    def capture(url, **kw):
+        content = json.loads(kw["json"]["messages"][1]["content"])
+        calls.append(content)
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={
+                "choices": [{"message": {"content": json.dumps(content["candidate"])}}]
+            },
+        )
+
+    monkeypatch.setattr(httpx, "post", capture)
+    first = ask(client, "A101 王小测试，电话13800000000，拆封了还能退吗？")
+    assert first["route"] == "RAG"
+    second = ask(
+        client, "邮箱demo@example.org，送到测试路99号，拆封了还能退吗", fresh=True
+    )
+    assert second["route"] == "RAG"
+    assert len(calls) == 2 and calls[0] == calls[1]
+    payload = calls[0]
+    assert set(payload) == {"facts", "evidence", "candidate"}
+    assert payload["facts"] == {
+        "topics": ["return"],
+        "packaging": "open",
+        "elapsed_days": 3,
+    }
+    assert payload["candidate"]["text"] == first["text"]
+    assert payload["evidence"] == [[p["id"], p["body"]] for p in first["refs"]]
+    sent = json.dumps(calls, ensure_ascii=False)
+    assert not any(
+        k in sent
+        for k in ("王小测试", "13800000000", "A101", "demo@", "测试路", "2026-12-17")
+    )
+    assert ask(client, "快递到哪了")["route"] == "订单"
+    assert ask(client, "没洗过，但穿了一天，拆封的能退吗")["route"] == "人工"
+    assert len(calls) == 2
+
+
+def test_online_verification_omits_previous_turn_and_keeps_negation(
+    client, monkeypatch
+):
+    facts = []
+    original = engine.generate
+
+    def collect(context, parents, answer):
+        facts.append(context)
+        return original(context, parents, answer)
+
+    monkeypatch.setattr(engine, "generate", collect)
+    assert ask(client, "我叫测试甲，这件能退吗")["route"] == "追问"
+    assert ask(client, "还没拆封")["route"] == "RAG"
+    assert facts == [{"topics": ["return"], "packaging": "closed", "elapsed_days": 3}]
+    assert ask(client, "能换成小号吗")["route"] == "RAG"
+    assert facts[-1] == {"topics": ["replace"]}
+
+
+@pytest.mark.parametrize("key", ["text", "refs"])
+def test_online_verification_rejects_ambiguous_duplicate_keys(client, monkeypatch, key):
+    import httpx
+
+    monkeypatch.setenv("QH_ENDPOINT", "http://localhost:18080/v1")
+
+    def responder(url, **kw):
+        candidate = json.loads(kw["json"]["messages"][1]["content"])["candidate"]
+        ambiguous = '{"' + key + '":"不能采信",' + json.dumps(candidate)[1:]
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"message": {"content": ambiguous}}]},
+        )
+
+    monkeypatch.setattr(httpx, "post", responder)
+    for _ in range(2):
+        result = ask(client)
+        assert result["route"] == "人工" and "生成失败" in result["reason"]
+        assert result["trace"]["calls"]["model"] == 1
+        assert "不能采信" not in result["text"]
