@@ -133,8 +133,11 @@ def multi_order_intent(q, wants):
         return ""
     if wants == ["return"]:
         return "这单能退吗？"
-    if wants == ["tracking"] and policy_remainder(q):
-        return ""
+    if wants == ["tracking"]:
+        # Removing two order IDs may leave a leading connector before the status.
+        stripped = orders.ORDER_ID.sub("", q).lstrip(" 、和跟与及的")
+        if policy_remainder(stripped) or used_item(q) or packaging_states(q):
+            return ""
     return SIZE.sub("", without_packaging(orders.ORDER_ID.sub("", q))).strip()
 
 
@@ -242,16 +245,26 @@ def ask(u, a, *, login_scope="offline", replaying=False):
     oid = "" if multiple else (typed[0] if typed else a.order)
     # Never apply a pending choice to another order, session or shop.
     remaining = ""
+    deferred = ""
+    progress_question = ""
     if (
         prev.get("order")
         and (prev["shop"], prev["cat"]) == (a.shop, a.cat)
         and (not oid or oid == prev["order"])
     ):
         choice = orders.tracking_choice(q, prev.get("pending"))
-        if prev.get("pending") == "policy":
-            rest = policy_remainder(prev["q"])
-            if rest and (q == rest or orders.CONTINUE.fullmatch(q)):
-                choice = (rest, "")
+        if choice or prev.get("pending") == "policy":
+            source = prev.get("progress_question") or prev["q"]
+            if (
+                isinstance(source, str)
+                and len(source) <= 450
+                and not orders.ORDER_ID.search(source)
+            ):
+                rest = policy_remainder(source)
+                if choice and rest:
+                    progress_question, deferred = source, rest
+                elif rest and (q == rest or orders.CONTINUE.fullmatch(q)):
+                    choice = (rest, "")
         if choice:
             oid = prev["order"]
             orders.resolve(u, oid)
@@ -353,13 +366,15 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             for code in choices:
                 orders.resolve(current, code)
         if pending == "policy" and not replaying:
-            r.update(next_query=policy_remainder(q), next_kind="policy")
+            r.update(next_query=deferred, next_kind="policy")
         if pending in orders.TRACKING_OPTIONS and not replaying:
             r["next_query"] = pending
         if choices and not replaying:
             r["choices"] = list(choices)
         if not replaying:
             context_q = shared if multiple else orders.ORDER_ID.sub("", q)
+            # The trace always describes this step only. Keep the original
+            # question solely for the next in-scope, explicit status choice.
             db.cache.set(
                 sess,
                 dict(
@@ -368,6 +383,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
                     shop=o["shop"],
                     cat=o["cat"],
                     pending=pending,
+                    progress_question=progress_question if pending else "",
                 ),
             )
         if route in {"RAG", "缓存"}:
@@ -431,7 +447,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
                 choices=orders.TRACKING_OPTIONS,
                 pending="tracking",
             )
-        if policy_remainder(q):
+        deferred = deferred or policy_remainder(q)
+        if deferred and not remaining:
             remaining = "policy"
         result = orders.progress(u, oid, q)
         if result:

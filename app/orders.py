@@ -22,23 +22,25 @@ CONTINUE = re.compile(r"(?:那|再看)?另(?:一)?(?:个|项)(?:呢|怎么样)?[
 # particular, never drop a fragment that might describe the item itself.
 STATUS_CLAUSE = re.compile(
     r"(?:请问|请|帮我)?(?:查询|查下|查一下|查|看下|看)?(?:我的|这单|这笔)?"
-    r"(?:退款(?:进度|状态|到账了吗|到账没|到哪了)|物流(?:进度|在哪|到哪了)|"
+    rf"(?:{BOTH.pattern}|退款(?:进度|状态|到账了吗|到账没|到哪了)|物流(?:进度|在哪|到哪了)|"
     r"(?:快递|包裹)到哪了|快递在哪|发货了吗|签收了吗)"
 )
 ORDER_ID = re.compile(r"(?<![A-Z0-9])[AB]\d{3,}(?!\d)", re.IGNORECASE)
-SEPARATOR = re.compile(r"[，,。；;！？?!\n]+")
 
 
 def separate_progress(question):
     text = ORDER_ID.sub("", question).strip(" ，,。；;！？?!\n")
-    cuts = list(SEPARATOR.finditer(text))
-    if not cuts:
+    # Consume only complete status clauses at the edges. Keep punctuation
+    # and item condition statements inside the remaining question intact.
+    clauses = list(re.finditer(r"[^，,。；;！？?!\n]+", text))
+    lo, hi = 0, len(clauses)
+    while lo < hi and STATUS_CLAUSE.fullmatch(clauses[lo][0].strip()):
+        lo += 1
+    while lo < hi and STATUS_CLAUSE.fullmatch(clauses[hi - 1][0].strip()):
+        hi -= 1
+    if lo == hi or (lo == 0 and hi == len(clauses)):
         return ""
-    if STATUS_CLAUSE.fullmatch(text[: cuts[0].start()].strip()):
-        return text[cuts[0].end() :].strip()
-    if STATUS_CLAUSE.fullmatch(text[cuts[-1].end() :].strip()):
-        return text[: cuts[-1].start()].strip()
-    return ""
+    return text[clauses[lo].start() : clauses[hi - 1].end()].strip()
 
 
 def tracking_choice(q, pending):
@@ -50,7 +52,7 @@ def tracking_choice(q, pending):
         if choice:
             index = 0 if choice[1] == "退款" else 1
             return TRACKING_OPTIONS[index], TRACKING_OPTIONS[1 - index]
-    elif pending in TRACKING_OPTIONS and CONTINUE.fullmatch(q):
+    elif pending in TRACKING_OPTIONS and (q == pending or CONTINUE.fullmatch(q)):
         return pending, ""
     return None
 

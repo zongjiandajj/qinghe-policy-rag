@@ -1522,3 +1522,63 @@ def test_packaging_reply_cannot_resume_unrelated_tracking(client, reply):
     answer = ask(client, reply, "")
     assert not answer["order"] and answer["route"] != "订单"
     assert "物流进度" not in answer["trace"]["question"]
+
+
+@pytest.mark.parametrize(
+    "question,first,second",
+    [
+        ("我的退款和物流进度，拆封了还能退吗", "退款进度", "物流进度"),
+        ("拆封了还能退吗？物流和退款的进度", "物流进度", "退款进度"),
+        ("我的退款到账了吗？快递到哪了，拆封了还能退吗", "物流进度", "另一项呢"),
+        ("快递到哪了，拆封了还能退吗？我的退款到账了吗", "退款进度", "另一项呢"),
+    ],
+)
+def test_both_statuses_then_policy(client, question, first, second):
+    start = ask(client, question)
+    assert start["choices"] == ["退款进度", "物流进度"]
+    one = ask(client, first, "")
+    two = ask(client, second, "")
+    assert one["next_query"] != first
+    assert {one["trace"]["question"], two["trace"]["question"]} == set(start["choices"])
+    for step in (one, two):
+        assert step["route"] == "订单" and not step["refs"]
+        assert not any(step["trace"]["calls"].values())
+    assert two["next_kind"] == "policy" and two["next_query"] == "拆封了还能退吗"
+    result = ask(client, "另一项呢", "")
+    assert result["order"] == "A101" and result["refs"][0]["id"] == "A-WEAR-01-v2"
+    assert not ask(client, "另一项呢", "")["refs"]
+
+
+def test_deferred_policy_revalidates_after_two_lookups(client):
+    ask(client, "物流和退款进度，退货运费谁承担")
+    ask(client, "先看物流", "")
+    step = ask(client, "退款进度", "")
+    client.post("/api/withdraw/A-WEAR-02-v1").raise_for_status()
+    answer = ask(client, step["next_query"], "")
+    assert answer["route"] == "人工" and answer["reason"] == "缺少适用条款"
+
+
+def test_status_chain_keeps_risk_and_drops_context_on_switch(client):
+    question = "退款和物流进度，洗过了，拆封了还能退吗"
+    ask(client, question)
+    ask(client, "先查退款", "")
+    assert "洗过了" in ask(client, "另一项呢", "")["next_query"]
+    assert ask(client, "另一项呢", "")["reason"] == "商品状态待核实"
+    ask(client, question)
+    ask(client, "先查退款", "")
+    assert "next_query" not in ask(client, "物流进度", "A103")
+    assert not ask(client, "另一项呢", "")["refs"]
+    assert not ask(client, "A101和A103退款和物流进度，拆封还能退吗", "").get("choices")
+
+
+def test_missing_status_does_not_erase_policy(client):
+    ask(client, "退款和物流进度，未拆封能退吗", "A102")
+    assert ask(client, "先看退款", "A102")["route"] == "人工"
+    assert ask(client, "物流进度", "A102")["next_query"] == "未拆封能退吗"
+    assert ask(client, "另一项呢", "A102")["refs"]
+
+
+def test_new_tracking_request_abandons_previous_policy(client):
+    assert ask(client, "物流进度，拆封了还能退吗")["next_kind"] == "policy"
+    assert "next_query" not in ask(client, "退款进度")
+    assert not ask(client, "另一项呢", "")["refs"]

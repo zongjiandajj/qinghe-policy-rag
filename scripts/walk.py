@@ -130,6 +130,18 @@ with sync_playwright() as pw:
     expect(page.locator(".bubble").last).to_contain_text("已签收")
     expect(page.locator(".tracking-next")).to_have_count(0)
     expect(page.locator("#q")).to_have_value("保留这份草稿")
+    for width in (1400, 390, 320):
+        page.set_viewport_size({"width": width, "height": 844})
+        send("我的退款和物流进度，拆封了还能退吗", "先查询")
+        page.click('[data-choice="退款进度"]')
+        expect(page.locator(".bubble").last).to_contain_text("审核中")
+        page.click('.tracking-next [data-choice="物流进度"]')
+        expect(page.locator(".bubble").last).to_contain_text("已签收")
+        expect(page.locator(".tracking-next")).to_contain_text("继续问 · 拆封了还能退吗")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.click(".tracking-next button")
+        expect(page.locator(".bubble").last).to_contain_text("吊牌")
+        expect(page.locator(".tracking-next")).to_have_count(0)
     page.select_option("#role", "one")
     page.wait_for_function("document.querySelectorAll('#scope option').length===1")
     assert page.locator("nav button:visible").count() == 1
