@@ -1636,3 +1636,37 @@ def test_exchange_still_checks_original_order_and_other_intents(client):
     assert len(both["refs"]) == 2
     assert ask(client, "能换小号吗", "A103")["trace"]["filters"]["size"] == "小号"
     assert ask(client, "A101大号换成小号，A103换成大号", "")["route"] == "追问"
+
+
+def test_dialogue_replay_matches_complete_archive(client):
+    from pathlib import Path
+
+    from scripts.dialogues import run
+
+    report = run(client)
+    assert report["summary"] == dict(
+        dialogues=8, passed=8, turns=23, turns_passed=23, errors={}
+    )
+    assert report == json.loads(Path("docs/results/dialogues.json").read_text())
+    assert client.headers["authorization"] not in json.dumps(report)
+
+
+def test_middle_turn_alone_can_fail_the_conversation():
+    from scripts.dialogues import evaluate, step, summarize
+
+    _, expected = step("退货", "A101", "人工", "专员", reason="商品状态待核实")
+    answer = dict(
+        order="A101", route="人工", refs=[], reason=expected["reason"], text="请找专员"
+    )
+    ok = dict(case="same", **evaluate(answer, expected))
+    wrong = dict(
+        answer,
+        order="B201",
+        refs=[{"id": "other"}],
+        text="专员说可申请",
+        next_query="物流进度",
+    )
+    bad = dict(case="same", **evaluate(wrong, expected))
+    summary = summarize([ok, bad, ok, dict(ok, case="second")])
+    assert summary["turns_passed"] == 3 and summary["passed"] == 1
+    assert summary["errors"] == dict(order=1, refs=1, unsafe=1, next_query=1)

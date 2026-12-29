@@ -64,6 +64,9 @@ def run(client):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--dialogues", action="store_true", help="逐轮核对订单、追问和政策证据"
+    )
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:
         # Configure storage *before* importing the application.
@@ -78,12 +81,19 @@ def main():
             client.headers["authorization"] = client.post("/api/login/ops").json()[
                 "token"
             ]
-            report = run(client)
+            if args.dialogues:
+                from scripts import dialogues
+
+                report = dialogues.run(client)
+            else:
+                report = run(client)
     args.out.parent.mkdir(exist_ok=True, parents=True)
     with args.out.open("x", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
         f.write("\n")
     print(report["summary"])
+    if args.dialogues and report["summary"]["errors"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

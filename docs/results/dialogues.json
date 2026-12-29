@@ -1,0 +1,807 @@
+{
+  "scope": "已知合成多轮回归 · FastAPI / SQLite / 内存上下文 / BM25 / 离线提取",
+  "summary": {
+    "dialogues": 8,
+    "passed": 8,
+    "turns": 23,
+    "turns_passed": 23,
+    "errors": {}
+  },
+  "rows": [
+    {
+      "case": "两项进度后核对政策",
+      "turn": 1,
+      "request": {
+        "q": "我的退款和物流进度，拆封了还能退吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-0-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "text": "请问先查询退款进度还是物流进度？"
+      },
+      "errors": []
+    },
+    {
+      "case": "两项进度后核对政策",
+      "turn": 2,
+      "request": {
+        "q": "先看退款",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-0-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "物流进度",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "物流进度",
+        "reason": "",
+        "text": "退款审核中，尚未到账"
+      },
+      "errors": []
+    },
+    {
+      "case": "两项进度后核对政策",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-0-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "text": "已签收 · 2026-12-17"
+      },
+      "errors": []
+    },
+    {
+      "case": "两项进度后核对政策",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-0-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。"
+      },
+      "errors": []
+    },
+    {
+      "case": "无退款进度仍查物流",
+      "turn": 1,
+      "request": {
+        "q": "物流和退款进度",
+        "order": "A102",
+        "shop": "A",
+        "cat": "care",
+        "fresh": true,
+        "session": "dialogue-1-same"
+      },
+      "expected": {
+        "order": "A102",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A102",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "text": "请问先查询退款进度还是物流进度？"
+      },
+      "errors": []
+    },
+    {
+      "case": "无退款进度仍查物流",
+      "turn": 2,
+      "request": {
+        "q": "退款进度",
+        "order": "",
+        "shop": "A",
+        "cat": "care",
+        "fresh": true,
+        "session": "dialogue-1-same"
+      },
+      "expected": {
+        "order": "A102",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "物流进度",
+        "reason": "模拟订单系统未查到进度",
+        "contains": "专员"
+      },
+      "actual": {
+        "order": "A102",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "物流进度",
+        "reason": "模拟订单系统未查到进度",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": []
+    },
+    {
+      "case": "无退款进度仍查物流",
+      "turn": 3,
+      "request": {
+        "q": "物流进度",
+        "order": "",
+        "shop": "A",
+        "cat": "care",
+        "fresh": true,
+        "session": "dialogue-1-same"
+      },
+      "expected": {
+        "order": "A102",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "A102",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 · 2026-12-18"
+      },
+      "errors": []
+    },
+    {
+      "case": "吊牌和包装分别确认",
+      "turn": 1,
+      "request": {
+        "q": "这单能退吗",
+        "order": "B201",
+        "shop": "B",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-2-same"
+      },
+      "expected": {
+        "order": "B201",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "未拆封",
+          "已拆封"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "拆封"
+      },
+      "actual": {
+        "order": "B201",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "未拆封",
+          "已拆封"
+        ],
+        "next_query": "",
+        "reason": "",
+        "text": "请确认是否已拆封、穿洗或剪掉吊牌。"
+      },
+      "errors": []
+    },
+    {
+      "case": "吊牌和包装分别确认",
+      "turn": 2,
+      "request": {
+        "q": "没有拆吊牌",
+        "order": "",
+        "shop": "B",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-2-same"
+      },
+      "expected": {
+        "order": "B201",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "未拆封",
+          "已拆封"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "拆封"
+      },
+      "actual": {
+        "order": "B201",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "未拆封",
+          "已拆封"
+        ],
+        "next_query": "",
+        "reason": "",
+        "text": "请确认是否已拆封、穿洗或剪掉吊牌。"
+      },
+      "errors": []
+    },
+    {
+      "case": "吊牌和包装分别确认",
+      "turn": 3,
+      "request": {
+        "q": "已拆封",
+        "order": "",
+        "shop": "B",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-2-same"
+      },
+      "expected": {
+        "order": "B201",
+        "route": "RAG",
+        "refs": [
+          "B-WEAR-01-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "不支持"
+      },
+      "actual": {
+        "order": "B201",
+        "route": "RAG",
+        "refs": [
+          "B-WEAR-01-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 3 天。拆封后不支持无理由退货。"
+      },
+      "errors": []
+    },
+    {
+      "case": "多单重问包装",
+      "turn": 1,
+      "request": {
+        "q": "A101未拆封，B201能退吗",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-3-same"
+      },
+      "expected": {
+        "order": "",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "A101",
+          "B201"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "一笔"
+      },
+      "actual": {
+        "order": "",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "A101",
+          "B201"
+        ],
+        "next_query": "",
+        "reason": "",
+        "text": "请一次核对一笔订单，先提供一个订单号。"
+      },
+      "errors": []
+    },
+    {
+      "case": "多单重问包装",
+      "turn": 2,
+      "request": {
+        "q": "B201",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-3-same"
+      },
+      "expected": {
+        "order": "B201",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "未拆封",
+          "已拆封"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "拆封"
+      },
+      "actual": {
+        "order": "B201",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "未拆封",
+          "已拆封"
+        ],
+        "next_query": "",
+        "reason": "",
+        "text": "请确认是否已拆封、穿洗或剪掉吊牌。"
+      },
+      "errors": []
+    },
+    {
+      "case": "多单重问包装",
+      "turn": 3,
+      "request": {
+        "q": "未拆封",
+        "order": "",
+        "shop": "B",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-3-same"
+      },
+      "expected": {
+        "order": "B201",
+        "route": "RAG",
+        "refs": [
+          "B-WEAR-01-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "可申请"
+      },
+      "actual": {
+        "order": "B201",
+        "route": "RAG",
+        "refs": [
+          "B-WEAR-01-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 3 天。未拆封且满足条款条件，可申请退货。"
+      },
+      "errors": []
+    },
+    {
+      "case": "换码与穿洗",
+      "turn": 1,
+      "request": {
+        "q": "大号换小号可以吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-4-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "库存"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "尺码或规格不合适，未使用且包装完整的商品可申请同款换货。仅限库存充足时。"
+      },
+      "errors": []
+    },
+    {
+      "case": "换码与穿洗",
+      "turn": 2,
+      "request": {
+        "q": "穿过了还能换小号吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-4-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "contains": "专员"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": []
+    },
+    {
+      "case": "跨窗口不能继承待答问题",
+      "turn": 1,
+      "request": {
+        "q": "快递到哪了，拆封还能退吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-5-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封还能退吗",
+        "reason": "",
+        "contains": "签收"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封还能退吗",
+        "reason": "",
+        "text": "已签收 · 2026-12-17"
+      },
+      "errors": []
+    },
+    {
+      "case": "跨窗口不能继承待答问题",
+      "turn": 2,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-5-other"
+      },
+      "expected": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "contains": "专员"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": []
+    },
+    {
+      "case": "跨窗口不能继承待答问题",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-5-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。"
+      },
+      "errors": []
+    },
+    {
+      "case": "换单不沿用原商品状态",
+      "turn": 1,
+      "request": {
+        "q": "洗过了，拆封能退吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-6-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "contains": "专员"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "商品状态待核实",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": []
+    },
+    {
+      "case": "换单不沿用原商品状态",
+      "turn": 2,
+      "request": {
+        "q": "A103",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-6-same"
+      },
+      "expected": {
+        "order": "A103",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "未拆封",
+          "已拆封"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "拆封"
+      },
+      "actual": {
+        "order": "A103",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "未拆封",
+          "已拆封"
+        ],
+        "next_query": "",
+        "reason": "",
+        "text": "请确认是否已拆封、穿洗或剪掉吊牌。"
+      },
+      "errors": []
+    },
+    {
+      "case": "换单不沿用原商品状态",
+      "turn": 3,
+      "request": {
+        "q": "已拆封",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-6-same"
+      },
+      "expected": {
+        "order": "A103",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "可申请"
+      },
+      "actual": {
+        "order": "A103",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 4 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。"
+      },
+      "errors": []
+    },
+    {
+      "case": "新旧版本切换",
+      "turn": 1,
+      "request": {
+        "q": "未拆封能退吗",
+        "order": "A090",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-7-same"
+      },
+      "expected": {
+        "order": "A090",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "可申请"
+      },
+      "actual": {
+        "order": "A090",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 22 天。未拆封且满足条款条件，可申请退货。"
+      },
+      "errors": []
+    },
+    {
+      "case": "新旧版本切换",
+      "turn": 2,
+      "request": {
+        "q": "未拆封能退吗",
+        "order": "A104",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-7-same"
+      },
+      "expected": {
+        "order": "A104",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "已超过"
+      },
+      "actual": {
+        "order": "A104",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 10 天。已超过无理由退货期限。"
+      },
+      "errors": []
+    }
+  ]
+}
