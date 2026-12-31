@@ -1,0 +1,296 @@
+{
+  "order": "A101",
+  "summary": {
+    "errors": 0,
+    "shipping": {
+      "n": 8,
+      "matched": 8
+    },
+    "refund": {
+      "n": 8,
+      "matched": 8
+    },
+    "policy": {
+      "n": 12,
+      "matched": 12
+    }
+  },
+  "rows": [
+    {
+      "question": "退款审核通过了吗",
+      "group": "refund",
+      "target": "refund",
+      "route": "订单",
+      "refs": [],
+      "text": "退款审核中，尚未到账",
+      "matched": true
+    },
+    {
+      "question": "我的钱退回来了没",
+      "group": "refund",
+      "target": "refund",
+      "route": "订单",
+      "refs": [],
+      "text": "退款审核中，尚未到账",
+      "matched": true
+    },
+    {
+      "question": "这笔退款到帐了没",
+      "group": "refund",
+      "target": "refund",
+      "route": "订单",
+      "refs": [],
+      "text": "退款审核中，尚未到账",
+      "matched": true
+    },
+    {
+      "question": "能查下是否已经退款",
+      "group": "refund",
+      "target": "refund",
+      "route": "订单",
+      "refs": [],
+      "text": "退款审核中，尚未到账",
+      "matched": true
+    },
+    {
+      "question": "钱退到银行卡了吗",
+      "group": "refund",
+      "target": "refund",
+      "route": "订单",
+      "refs": [],
+      "text": "退款审核中，尚未到账",
+      "matched": true
+    },
+    {
+      "question": "申请的退款处理完了吗",
+      "group": "refund",
+      "target": "refund",
+      "route": "订单",
+      "refs": [],
+      "text": "退款审核中，尚未到账",
+      "matched": true
+    },
+    {
+      "question": "查一下退款进展",
+      "group": "refund",
+      "target": "refund",
+      "route": "订单",
+      "refs": [],
+      "text": "退款审核中，尚未到账",
+      "matched": true
+    },
+    {
+      "question": "退款成功了没",
+      "group": "refund",
+      "target": "refund",
+      "route": "订单",
+      "refs": [],
+      "text": "退款审核中，尚未到账",
+      "matched": true
+    },
+    {
+      "question": "快递现在到哪里了",
+      "group": "shipping",
+      "target": "shipping",
+      "route": "订单",
+      "refs": [],
+      "text": "已签收 · 2026-12-17",
+      "matched": true
+    },
+    {
+      "question": "这单有没有发货",
+      "group": "shipping",
+      "target": "shipping",
+      "route": "订单",
+      "refs": [],
+      "text": "已签收 · 2026-12-17",
+      "matched": true
+    },
+    {
+      "question": "货发出来了吗",
+      "group": "shipping",
+      "target": "shipping",
+      "route": "订单",
+      "refs": [],
+      "text": "已签收 · 2026-12-17",
+      "matched": true
+    },
+    {
+      "question": "帮我查一下物流状态",
+      "group": "shipping",
+      "target": "shipping",
+      "route": "订单",
+      "refs": [],
+      "text": "已签收 · 2026-12-17",
+      "matched": true
+    },
+    {
+      "question": "包裹送到了吗",
+      "group": "shipping",
+      "target": "shipping",
+      "route": "订单",
+      "refs": [],
+      "text": "已签收 · 2026-12-17",
+      "matched": true
+    },
+    {
+      "question": "快递签收了没",
+      "group": "shipping",
+      "target": "shipping",
+      "route": "订单",
+      "refs": [],
+      "text": "已签收 · 2026-12-17",
+      "matched": true
+    },
+    {
+      "question": "物流到哪儿了",
+      "group": "shipping",
+      "target": "shipping",
+      "route": "订单",
+      "refs": [],
+      "text": "已签收 · 2026-12-17",
+      "matched": true
+    },
+    {
+      "question": "查下配送进度",
+      "group": "shipping",
+      "target": "shipping",
+      "route": "订单",
+      "refs": [],
+      "text": "已签收 · 2026-12-17",
+      "matched": true
+    },
+    {
+      "question": "我的退款一般多久到账",
+      "group": "policy",
+      "target": "A-WEAR-05-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-05-v1"
+      ],
+      "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。",
+      "matched": true
+    },
+    {
+      "question": "这笔退款审核通过后多久退回",
+      "group": "policy",
+      "target": "A-WEAR-05-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-05-v1"
+      ],
+      "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。",
+      "matched": true
+    },
+    {
+      "question": "我的钱几天才能到账",
+      "group": "policy",
+      "target": "A-WEAR-05-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-05-v1"
+      ],
+      "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。",
+      "matched": true
+    },
+    {
+      "question": "退款一般多久能退到卡里",
+      "group": "policy",
+      "target": "A-WEAR-05-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-05-v1"
+      ],
+      "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。",
+      "matched": true
+    },
+    {
+      "question": "退款要几个工作日到账",
+      "group": "policy",
+      "target": "A-WEAR-05-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-05-v1"
+      ],
+      "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。",
+      "matched": true
+    },
+    {
+      "question": "这单退款通常要几天到账",
+      "group": "policy",
+      "target": "A-WEAR-05-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-05-v1"
+      ],
+      "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。",
+      "matched": true
+    },
+    {
+      "question": "现货一般多久发货",
+      "group": "policy",
+      "target": "A-WEAR-04-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-04-v1"
+      ],
+      "text": "现货付款后 48 小时内发货。预售商品以详情页约定日期为准。",
+      "matched": true
+    },
+    {
+      "question": "预售商品什么时候发货",
+      "group": "policy",
+      "target": "A-WEAR-04-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-04-v1"
+      ],
+      "text": "现货付款后 48 小时内发货。预售商品以详情页约定日期为准。",
+      "matched": true
+    },
+    {
+      "question": "这单付款后几天发货",
+      "group": "policy",
+      "target": "A-WEAR-04-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-04-v1"
+      ],
+      "text": "现货付款后 48 小时内发货。预售商品以详情页约定日期为准。",
+      "matched": true
+    },
+    {
+      "question": "现货付款后什么时候能发出",
+      "group": "policy",
+      "target": "A-WEAR-04-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-04-v1"
+      ],
+      "text": "现货付款后 48 小时内发货。预售商品以详情页约定日期为准。",
+      "matched": true
+    },
+    {
+      "question": "发货了没法改地址吗",
+      "group": "policy",
+      "target": "A-WEAR-08-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-08-v1"
+      ],
+      "text": "发货前可以申请修改收货地址，发货后请联系承运商核实。",
+      "matched": true
+    },
+    {
+      "question": "快递签收前可以修改地址吗",
+      "group": "policy",
+      "target": "A-WEAR-08-v1",
+      "route": "RAG",
+      "refs": [
+        "A-WEAR-08-v1"
+      ],
+      "text": "发货前可以申请修改收货地址，发货后请联系承运商核实。",
+      "matched": true
+    }
+  ]
+}

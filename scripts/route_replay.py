@@ -64,7 +64,11 @@ def run(client):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--progress", action="store_true", help="区分本单实际进度与政策时效"
+    )
+    mode.add_argument(
         "--dialogues", action="store_true", help="逐轮核对订单、追问和政策证据"
     )
     args = parser.parse_args()
@@ -81,7 +85,11 @@ def main():
             client.headers["authorization"] = client.post("/api/login/ops").json()[
                 "token"
             ]
-            if args.dialogues:
+            if args.progress:
+                from scripts import progress_cases
+
+                report = progress_cases.run(client)
+            elif args.dialogues:
                 from scripts import dialogues
 
                 report = dialogues.run(client)
@@ -92,7 +100,7 @@ def main():
         json.dump(report, f, ensure_ascii=False, indent=2)
         f.write("\n")
     print(report["summary"])
-    if args.dialogues and report["summary"]["errors"]:
+    if (args.dialogues or args.progress) and report["summary"]["errors"]:
         raise SystemExit(1)
 
 

@@ -151,3 +151,17 @@ python -m scripts.route_replay --dialogues --out /tmp/qinghe-dialogues-new.json
 [逐步预期和实测](results/policy-lifecycle.json)由[接口回放脚本](../scripts/lifecycle.py)在一次性 SQLite 和内存缓存中生成。执行 `python -m scripts.lifecycle` 可将结果输出到终端，任一步不符会返回非零状态。使用 `python scripts/verify_results.py` 复核归档，`python -m pytest -q` 重新执行接口并比对全部字段。额外的故障注入用例模拟 409 响应夹带旧条款，三次异常都必须被识别。
 
 在准备好 Python 依赖和 Docker 后，可执行 `scripts/history-test.sh`。脚本会启动临时 MySQL 和 Redis，逐步比对同一份归档，退出时移除临时容器与数据卷。两次执行用同一组合成订单和券规，共 20 个检查点。它们用于验证跨存储的一致性，不能外推为线上命中率、真实流量延迟或模型准确率。
+
+## 实际进度和一般时效
+
+同一笔模拟订单 A101，问“退款审核通过了吗”要查订单，问“我的退款一般多久到账”要查政策。问“我的退款什么时候到账”或“我的退款还要多久到账”时优先返回当前进度，不预测到账日期。若两个问题分句提出，先只读订单，用户继续追问时再按当前权限和版本取证。“发货了没法改地址吗”中的“没法”也不能被当作“发货了没”。
+
+| 预期结果 | [修改前](results/progress-before.json) | [修改后](results/progress-after.json) |
+| --- | ---: | ---: |
+| 退款进度 | 1/8 | 8/8 |
+| 配送进度 | 1/8 | 8/8 |
+| 通用时效和地址政策 | 6/12 | 12/12 |
+
+[28 条问题和判分脚本](../scripts/progress_cases.py)来自本次故障排查，已用于调整规则。修改前使用 [6bba6cc 的问答实现](https://github.com/zongjiandajj/qinghe-policy-rag/commit/6bba6cc5d3a6ec7e0ba341fe22505a23c8400b06)，两次均在临时 SQLite 上调用 FastAPI，使用 BM25 和离线原文提取。每题单独会话。进度题要核对订单、原始状态、无引用和零模型调用，政策题要求路由正确、唯一引用匹配且正文与条款一致。结果只表示已知样本的端到端回归情况，不计入原 13 题留出集。
+
+执行 `python -m scripts.route_replay --progress --out progress.json`，输出须为新文件。另用 `python -m pytest -q` 检查混合问题、订单切换、缺少实况时的转人工交接和权限隔离。

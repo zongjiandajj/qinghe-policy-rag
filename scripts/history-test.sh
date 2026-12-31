@@ -137,6 +137,13 @@ with TestClient(app) as c:
     assert bad["route"] == "追问" and not bad["order"]
     assert status("这笔呢")["route"] != "订单"
     print("PASS Redis: ambiguous mobile order cannot reuse a selected order")
+    combined = status("我的退款一般多久到账？退款审核通过了吗", "A101")
+    assert combined["route"] == "订单" and "审核中" in combined["text"]
+    assert combined["next_query"] == "我的退款一般多久到账"
+    second = status("另一项呢")
+    assert [p["id"] for p in second["refs"]] == ["A-WEAR-05-v1"]
+    assert status("退款进展", "A103")["text"] == "已于 12 月 19 日到账"
+    print("PASS MySQL / Redis: separate progress from general timing, switch order")
     print("PASS MySQL / Redis: newest 25, login isolation, replay, withdrawal, stale cache exclusion")
 
     import json

@@ -20,10 +20,28 @@ TRACKING_OPTIONS = ("退款进度", "物流进度")
 CONTINUE = re.compile(r"(?:那|再看)?另(?:一)?(?:个|项)(?:呢|怎么样)?[。？！?! ]*")
 # Only remove a complete, standalone progress question at one edge. In
 # particular, never drop a fragment that might describe the item itself.
+# Match colloquial status checks as complete clauses. For example, the 没 in
+# “发货了没法改地址吗” belongs to 没法, not a request for order progress.
+PREFIX = r"(?:请问|请|帮我|能否|能)?(?:查询|查下|查一下|查|看下|看)?(?:我的|我这|这单|这笔|的)?"
+CHECKED = r"(?:了(?:吗|么|没|没有)|没|没有)"
+REFUND_STATUS = re.compile(
+    rf"{PREFIX}(?:(?:申请的)?退款(?:进度|状态|进展|到哪了|"
+    rf"(?:审核通过|成功|处理完|到[账帐]){CHECKED})|"
+    rf"(?:是否|有没有)(?:已经|已)?退款|钱退(?:到(?:银行)?卡|回来){CHECKED})"
+    r"(?:怎么样|呢)?"
+)
+SHIPPING_STATUS = re.compile(
+    rf"{PREFIX}(?:(?:物流|快递|包裹|配送)(?:现在)?(?:进度|状态|进展|在哪|到哪(?:里|儿)?了|"
+    rf"(?:送到|签收){CHECKED})|有没有发货|(?:货发出来|发货|签收){CHECKED})"
+    r"(?:怎么样|呢)?"
+)
 STATUS_CLAUSE = re.compile(
-    r"(?:请问|请|帮我)?(?:查询|查下|查一下|查|看下|看)?(?:我的|这单|这笔)?"
-    rf"(?:{BOTH.pattern}|退款(?:进度|状态|到账了吗|到账没|到哪了)|物流(?:进度|在哪|到哪了)|"
-    r"(?:快递|包裹)到哪了|快递在哪|发货了吗|签收了吗)"
+    rf"(?:{PREFIX}{BOTH.pattern}|{REFUND_STATUS.pattern}|{SHIPPING_STATUS.pattern})"
+)
+CLAUSE = re.compile(r"[^，,。；;！？?!\n]+")
+REFUND_TIME = re.compile(
+    r"(?:退款|钱|款项)[^，,。；;！？?!\n]{0,14}(?:多久|几天|多长时间|几个工作日|(?:一般|通常)什么时候|多少天)"
+    r"[^，,。；;！？?!\n]{0,10}(?:到[账帐]|退回(?!商品|货物|包裹)|退到(?:银行)?卡|回到卡)"
 )
 ORDER_ID = re.compile(r"(?<![A-Z0-9])[AB][0-9]{3,}(?![A-Z0-9])", re.I | re.ASCII)
 # Only fold the width of characters inside a recognized order number. Do not
@@ -64,7 +82,7 @@ def separate_progress(question):
     text = ORDER_ID.sub("", question).strip(" ，,。；;！？?!\n")
     # Consume only complete status clauses at the edges. Keep punctuation
     # and item condition statements inside the remaining question intact.
-    clauses = list(re.finditer(r"[^，,。；;！？?!\n]+", text))
+    clauses = list(CLAUSE.finditer(text))
     lo, hi = 0, len(clauses)
     while lo < hi and STATUS_CLAUSE.fullmatch(clauses[lo][0].strip()):
         lo += 1
@@ -92,21 +110,26 @@ def tracking_choice(q, pending):
 def tracking_fields(q):
     if BOTH.search(q):
         return ["refund", "shipping"]
-    fields = []
-    if re.search(
-        r"(?:我的|我这|这单|这笔).{0,8}(?:退款|钱).{0,10}(?:到账|到哪|退回)|退款.{0,6}(?:还没|没到|已到)"
-        r"|到账了|到账没|退款到哪|退到卡|退款状态|退款进度|退到哪|钱退了",
-        q,
-    ):
-        fields.append("refund")
-    if re.search(
-        "包裹到哪|快递到哪|物流在哪|到货了吗|签收了吗|物流到|物流信息|发了没|发货了没|发货了吗|物流进度|快递在哪",
-        q,
-    ):
-        fields.append("shipping")
+    fields = set()
+    for part in CLAUSE.findall(ORDER_ID.sub("", q)):
+        part = part.strip()
+        if REFUND_STATUS.fullmatch(part) or (
+            (not REFUND_TIME.search(part) or "还要" in part or "还需" in part)
+            and re.search(
+                r"(?:我的|我这|这单|这笔).{0,8}(?:退款|钱).{0,10}(?:到账|到哪|退回)|退款.{0,6}(?:还没|没到|已到)"
+                r"|到账了|到账没|退款到哪|退到卡|退款状态|退款进度|退到哪|钱退了",
+                part,
+            )
+        ):
+            fields.add("refund")
+        if SHIPPING_STATUS.fullmatch(part) or re.search(
+            r"包裹到哪|快递到哪|物流在哪|到货了吗|签收了吗|物流到|物流信息|发了没(?!法)|发货了没(?!法)|发货了吗|物流进度|快递在哪",
+            part,
+        ):
+            fields.add("shipping")
     if not fields and "到哪了" in q:
-        fields.append("refund" if "退款" in q else "shipping")
-    return fields
+        fields.add("refund" if "退款" in q else "shipping")
+    return [key for key in ("refund", "shipping") if key in fields]
 
 
 def progress(user, code, question):

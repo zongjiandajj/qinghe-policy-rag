@@ -2348,3 +2348,73 @@ def test_coupon_replay_detects_leaks_even_on_conflict(client, tmp_path, monkeypa
     assert report["passed"] == 17 and len(failed) == 3
     assert all(row["observed"]["unexpected_fields"] for row in failed)
     assert "过期原文" not in json.dumps(report, ensure_ascii=False)
+
+
+def test_status_and_time_experiment(client):
+    from pathlib import Path
+
+    from scripts.progress_cases import run, summary
+
+    folder = Path("docs/results")
+    before = json.loads((folder / "progress-before.json").read_text())
+    after = json.loads((folder / "progress-after.json").read_text())
+    assert before["summary"] == summary(before["rows"])
+    assert before["summary"]["errors"] == 20
+    current = run(client)
+    assert current == after and current["summary"]["errors"] == 0
+    assert len({r["question"] for r in current["rows"]}) == 28
+    for old, new in zip(before["rows"], current["rows"], strict=True):
+        for k in ("question", "target", "group"):
+            assert old[k] == new[k]
+
+
+@pytest.mark.parametrize(
+    "question,expected,fragment,ref",
+    [
+        ("退款进展，退货运费谁出", "审核中", "退货运费谁出", "02-v1"),
+        ("配送进度，退款一般多久到账", "签收", "退款一般多久到账", "05-v1"),
+        ("快递到哪里了，拆封后能退吗", "签收", "拆封后能退吗", "01-v2"),
+        ("退款一般多久到账，我的退款到帐了没", "审核中", "退款一般多久到账", "05-v1"),
+        ("A101的退款审核通过了吗？我的钱几天才能到账", "审核中", "我的钱几天才能到账", "05-v1"),
+    ],
+)
+def test_status_and_time_can_be_asked_together(client, question, expected, fragment, ref):
+    first = ask(client, question)
+    assert first["route"] == "订单" and expected in first["text"] and not first["refs"]
+    assert first["next_query"] == fragment
+    second = ask(client, "另一项呢", "")
+    assert second["order"] == "A101" and second["trace"]["question"] == fragment
+    assert [r["id"] for r in second["refs"]] == ["A-WEAR-" + ref]
+    assert not ask(client, "另一项呢", "").get("refs")
+
+
+def test_colloquial_status_does_not_default_to_policy_or_a_different_order(client):
+    assert ask(client, "退款成功了没", "")["route"] == "追问"
+    assert "19 日到账" in ask(client, "A103", "")["text"]
+    answer = ask(client, "退款审核通过了吗，物流状态怎么样")
+    assert answer["choices"] == ["退款进度", "物流进度"]
+    assert "审核中" in ask(client, "退款", "")["text"]
+    assert "签收" in ask(client, "另一项呢", "")["text"]
+    missing = ask(client, "钱退到银行卡了吗", "A102")
+    assert missing["route"] == "人工" and not missing["refs"]
+    ticket = client.get("/api/handoff/" + missing["id"]).raise_for_status().json()
+    assert "退款进度" in ticket["text"]
+    login(client, "one")
+    assert client.post("/api/ask", json={"q": "B201的退款进展"}).status_code == 403
+
+
+def test_time_word_in_another_clause_does_not_override_an_order_request(client):
+    assert engine.topics("退款一般多久能退到卡里") == ["refund"]
+    assert engine.topics("拆封能退吗，退款一般多久能退到卡里") == ["refund", "return"]
+    assert engine.topics("退款一般多久退回商品") == ["refund", "return"]
+    assert engine.topics("钱几天能到账，退款进展") == ["tracking"]
+    assert engine.topics("快递签收后能退吗") == ["return"]
+    assert ask(client, "帮我直接退款，查一下物流状态")["route"] == "人工"
+
+
+
+@pytest.mark.parametrize("q", ["我的退款还要多久到账", "我的钱还需几天到账", "这笔退款什么时候到账"])
+def test_specific_remaining_time_prefers_real_order_over_general_policy(client, q):
+    answer = ask(client, q)
+    assert answer["route"] == "订单" and "审核中" in answer["text"]
+    assert not answer["refs"]

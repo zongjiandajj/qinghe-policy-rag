@@ -79,14 +79,23 @@ def topics(q):
             "product",
             "胸围|衣长|尺寸|规格|净含量|容量|(?:多少|几)毫升|肩.{0,4}下摆.{0,3}(?:多长|长度)",
         ),
-        ("refund", "退款|到账|钱.{0,6}回.{0,3}卡|售后审核.{0,12}卡.{0,6}几天"),
+        ("refund", "退款|到[账帐]|钱.{0,6}回.{0,3}卡|售后审核.{0,12}卡.{0,6}几天"),
         ("replace", "换货|换码|换一|换[大小]一码|" + EXCHANGE_TARGET.pattern),
         (
             "return",
             "拆封|无理由|包装|打开袋子|(?:能否退|能退|可退|可以退|想退)(?!款|钱)|退不退|退货|退掉|退回|吊牌|穿洗|(?:盒子|外盒|封条|袋子).{0,8}反悔",
         ),
     ]:
-        if re.search(pat, q):
+        # Only mask monetary uses of 退回/能退到卡 when checking physical returns.
+        source = q
+        if key == "return":
+            source = orders.REFUND_TIME.sub(
+                lambda m: re.sub(
+                    r"退回(?!商品|货物|包裹)|退到(?=(?:银行)?卡)", "转入", m[0]
+                ),
+                q,
+            )
+        if re.search(pat, source):
             found.append(key)
     # Packaging and tag descriptions can qualify an exchange alone.
     if "replace" in found and "return" in found and not EXPLICIT_RETURN.search(q):
