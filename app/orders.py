@@ -12,17 +12,13 @@ def resolve(user, code):
     return order.copy()
 
 
-BOTH = re.compile(
-    r"(?:退款\s*(?:和|跟|与|及|、)\s*(?:物流|快递)|(?:物流|快递)\s*(?:和|跟|与|及|、)\s*退款)"
-    r"\s*(?:的|分别|都)?\s*(?:进度|状态|到哪了|到哪儿了)"
-)
 TRACKING_OPTIONS = ("退款进度", "物流进度")
 CONTINUE = re.compile(r"(?:那|再看)?另(?:一)?(?:个|项)(?:呢|怎么样)?[。？！?! ]*")
 # Only remove a complete, standalone progress question at one edge. In
 # particular, never drop a fragment that might describe the item itself.
 # Match colloquial status checks as complete clauses. For example, the 没 in
 # “发货了没法改地址吗” belongs to 没法, not a request for order progress.
-PREFIX = r"(?:请问|请|帮我|能否|能)?(?:查询|查下|查一下|查|看下|看)?(?:我的|我这|这单|这笔|的)?"
+PREFIX = r"(?:还有)?(?:我想)?(?:同时)?(?:请问|请|帮我|能否|能)?(?:查询|查下|查一下|查|看下|看)?(?:我的|我这|这单|这笔|的)?"
 CHECKED = r"(?:了(?:吗|么|没|没有)|没|没有)"
 REFUND_STATUS = re.compile(
     rf"{PREFIX}(?:(?:申请的)?退款(?:进度|状态|进展|到哪了|"
@@ -35,8 +31,16 @@ SHIPPING_STATUS = re.compile(
     rf"(?:送到|签收){CHECKED})|有没有发货|(?:货发出来|发货|签收){CHECKED})"
     r"(?:怎么样|呢)?"
 )
+JOIN = r"\s*(?:和|跟|与|及|、|还有)\s*"
+PARCEL = r"(?:物流|快递|包裹|配送)"
+BOTH = re.compile(
+    rf"{PREFIX}(?:退款{JOIN}{PARCEL}|{PARCEL}{JOIN}退款)"
+    r"\s*(?:的|分别|都)?\s*(?:进度|状态|进展|到哪了|到哪儿了)(?:怎么样|呢)?"
+    rf"|{REFUND_STATUS.pattern}{JOIN}{SHIPPING_STATUS.pattern}"
+    rf"|{SHIPPING_STATUS.pattern}{JOIN}{REFUND_STATUS.pattern}"
+)
 STATUS_CLAUSE = re.compile(
-    rf"(?:{PREFIX}{BOTH.pattern}|{REFUND_STATUS.pattern}|{SHIPPING_STATUS.pattern})"
+    rf"(?:{BOTH.pattern}|{REFUND_STATUS.pattern}|{SHIPPING_STATUS.pattern})"
 )
 CLAUSE = re.compile(r"[^，,。；;！？?!\n]+")
 REFUND_TIME = re.compile(
@@ -123,11 +127,11 @@ def tracking_choice(q, pending):
 
 
 def tracking_fields(q):
-    if BOTH.search(q):
-        return ["refund", "shipping"]
     fields = set()
     for part in CLAUSE.findall(without_orders(q)):
         part = part.strip()
+        if BOTH.fullmatch(part):
+            return ["refund", "shipping"]
         if REFUND_STATUS.fullmatch(part) or (
             (not REFUND_TIME.search(part) or "还要" in part or "还需" in part)
             and re.search(

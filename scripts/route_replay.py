@@ -71,6 +71,9 @@ def main():
     mode.add_argument(
         "--dialogues", action="store_true", help="逐轮核对订单、追问和政策证据"
     )
+    mode.add_argument(
+        "--paired-progress", action="store_true", help="两项进度和一项政策的连续追问"
+    )
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:
         # Configure storage *before* importing the application.
@@ -89,6 +92,10 @@ def main():
                 from scripts import progress_cases
 
                 report = progress_cases.run(client)
+            elif args.paired_progress:
+                from scripts import paired_progress
+
+                report = paired_progress.run(client)
             elif args.dialogues:
                 from scripts import dialogues
 
@@ -100,7 +107,9 @@ def main():
         json.dump(report, f, ensure_ascii=False, indent=2)
         f.write("\n")
     print(report["summary"])
-    if (args.dialogues or args.progress) and report["summary"]["errors"]:
+    if (args.dialogues or args.progress or args.paired_progress) and report["summary"][
+        "errors"
+    ]:
         raise SystemExit(1)
 
 

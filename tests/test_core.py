@@ -2638,3 +2638,49 @@ def test_invalid_example_leaves_live_replay_available(client, tmp_path, monkeypa
     response = client.get("/api/lifecycle")
     assert response.status_code == 503 and "示例" in response.json()["detail"]
     assert client.get("/api/log").is_success
+
+
+def test_both_statuses_and_policy_replay(client):
+    from pathlib import Path
+    from scripts import dialogues, paired_progress
+
+    folder = Path("docs/results")
+    before = json.loads((folder / "paired-before.json").read_text())
+    after = json.loads((folder / "paired-after.json").read_text())
+    assert paired_progress.run(client) == after
+    assert before["summary"] == dialogues.summarize(before["rows"])
+    assert (before["summary"]["passed"], before["summary"]["turns_passed"]) == (2,10)
+    assert after["summary"] == dict(dialogues=12, passed=12, turns=48, turns_passed=48, errors={})
+    for old,new in zip(before["rows"],after["rows"],strict=True):
+        for key in ("case","turn","request","expected"):
+            assert old[key]==new[key]
+        assert old["errors"] == dialogues.evaluate(
+            {**old["actual"], "refs":[dict(id=k) for k in old["actual"]["refs"]]},old["expected"]
+        )["errors"]
+
+
+@pytest.mark.parametrize("q",[
+    "我想同时查退款和物流状态", "查一下物流进展还有退款状态",
+    "快递签收了没和退款到账了吗",
+    "物流到哪了和退款处理完了没",
+])
+def test_parallel_progress_for_one_order_has_no_cross_order_policy(client,q):
+    first = ask(client, q + "，拆封了还能退吗")
+    assert first.get("choices") == ["退款进度","物流进度"]
+    chosen = ask(client,"先看物流","")
+    assert "已签收" in chosen["text"] and not chosen["refs"]
+    changed = ask(client,"订单号：A103","")
+    assert changed["order"]=="A103" and not changed.get("next_query")
+    assert not ask(client,"另一项呢","").get("refs")
+
+
+def test_parallel_question_preserves_item_condition_and_authorization(client):
+    q = "物流进展和退款状态，吊牌已剪还能退吗"
+    assert ask(client,q)["route"] == "追问"
+    assert ask(client,"退款","")["next_query"]=="物流进度"
+    assert ask(client,"另一项呢","")["next_query"]=="吊牌已剪还能退吗"
+    assert ask(client,"另一项呢","")["reason"]=="商品状态待核实"
+    assert ask(client,"帮我直接退款，物流进展和退款状态")["route"]=="人工"
+    assert not ask(client,"退款和配送政策是什么").get("choices")
+    login(client,"one")
+    assert client.post("/api/ask",json={"q":"B201的"+q}).status_code==403

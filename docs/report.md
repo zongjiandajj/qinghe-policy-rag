@@ -165,3 +165,18 @@ python -m scripts.route_replay --dialogues --out /tmp/qinghe-dialogues-new.json
 [28 条问题和判分脚本](../scripts/progress_cases.py)来自本次故障排查，已用于调整规则。修改前使用 [6bba6cc 的问答实现](https://github.com/zongjiandajj/qinghe-policy-rag/commit/6bba6cc5d3a6ec7e0ba341fe22505a23c8400b06)，两次均在临时 SQLite 上调用 FastAPI，使用 BM25 和离线原文提取。每题单独会话。进度题要核对订单、原始状态、无引用和零模型调用，政策题要求路由正确、唯一引用匹配且正文与条款一致。结果只表示已知样本的端到端回归情况，不计入原 13 题留出集。
 
 执行 `python -m scripts.route_replay --progress --out progress.json`，输出须为新文件。另用 `python -m pytest -q` 检查混合问题、订单切换、缺少实况时的转人工交接和权限隔离。
+
+## 先查两项进度，再核对退货条件
+
+“退款状态和物流状态，拆封了还能退吗”有三项诉求。A101 的退款还在审核，物流已签收。如果只返回第一项，接下来的“另一项呢”就可能失去上下文。现在可以先选物流，继续查退款，最后按原问核实拆封条件。每次只读一项，切换订单后不沿用旧商品的拆封情况。
+
+在[固定脚本](../scripts/paired_progress.py)中设置 12 组中文问法，分别组合共享谓语、重复谓语、分句、具名全角订单号，交替选择先查退款或先查物流。政策问题分布在进度问句前后。每组 4 轮均核对订单、路由、引用、选项、下一问、原因和关键答复片段。任一项错，该轮和整组均计失败。
+
+| 本机隔离回放 | 四轮全部符合预期 | 逐轮符合预期 |
+| --- | ---: | ---: |
+| [修正前](results/paired-before.json) | 2 / 12 | 10 / 48 |
+| [修正后](results/paired-after.json) | 12 / 12 | 48 / 48 |
+
+修正前使用 [258a67b](https://github.com/zongjiandajj/qinghe-policy-rag/commit/258a67b4e978a22f610a35e7c746e879672cab54) 的问答实现。输入和判分条件保持一致。两次都通过 FastAPI 测试客户端运行，使用临时 SQLite、内存上下文、BM25 和离线原文提取。首轮误判会连带影响后续回合。来自同一笔虚构订单的开发样本不能当成 48 个独立用户或线上成功率。
+
+运行 `python -m scripts.route_replay --paired-progress --out .local/paired-check.json` 可在新建的临时库复算。输出文件须尚不存在。另有 MySQL 和 Redis 集成回归覆盖退货条款已撤回的情况，第四轮应转交人工。

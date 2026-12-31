@@ -149,6 +149,11 @@ with TestClient(app) as c:
     assert "审核中" in status("订单编号：Ａ１０１")["text"]
     assert status("订单号 A101 和订单编号 A103 的退款进展")["choices"] == ["A101", "A103"]
     assert "19 日到账" in status("订单号是 A103")["text"]
+    pair = status("订单号A101的退款进展与快递进度，拆封了还能退吗")
+    assert pair["choices"] == ["退款进度", "物流进度"]
+    assert status("先看物流")["next_query"] == "退款进度"
+    assert status("另一项呢")["next_query"] == "拆封了还能退吗"
+    assert status("另一项呢")["reason"] == "缺少适用条款"
     print("PASS Redis: progress intent bound to selected order and original login")
     combined = status("我的退款一般多久到账？退款审核通过了吗", "A101")
     assert combined["route"] == "订单" and "审核中" in combined["text"]

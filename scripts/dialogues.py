@@ -255,9 +255,9 @@ def summarize(rows):
     )
 
 
-def run(client):
+def run(client, cases=CASES):
     rows = []
-    for index, (case, turns) in enumerate(CASES.items()):
+    for index, (case, turns) in enumerate(cases.items()):
         for turn, (request, expected) in enumerate(turns, 1):
             payload = dict(request, session=f"dialogue-{index}-{request['session']}")
             answer = client.post("/api/ask", json=payload).raise_for_status().json()

@@ -1,0 +1,1817 @@
+{
+  "scope": "已知合成多轮回归 · FastAPI / SQLite / 内存上下文 / BM25 / 离线提取",
+  "summary": {
+    "dialogues": 12,
+    "passed": 2,
+    "turns": 48,
+    "turns_passed": 10,
+    "errors": {
+      "route": 37,
+      "choices": 9,
+      "text": 37,
+      "order": 28,
+      "refs": 20,
+      "next_query": 19,
+      "reason": 23
+    }
+  },
+  "rows": [
+    {
+      "case": "退款状态和物流状态",
+      "turn": 1,
+      "request": {
+        "q": "退款状态和物流状态，拆封了还能退吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-0-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "退款审核中，尚未到账"
+      },
+      "errors": [
+        "route",
+        "choices",
+        "text"
+      ]
+    },
+    {
+      "case": "退款状态和物流状态",
+      "turn": 2,
+      "request": {
+        "q": "先看退款",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-0-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "物流进度",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-05-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "next_query",
+        "text"
+      ]
+    },
+    {
+      "case": "退款状态和物流状态",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-0-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "退款状态和物流状态",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-0-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "查一下退款进展与快递进度",
+      "turn": 1,
+      "request": {
+        "q": "查一下退款进展与快递进度，拆封了还能退吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-1-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2",
+          "A-WEAR-05-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。 审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。"
+      },
+      "errors": [
+        "route",
+        "refs",
+        "choices",
+        "text"
+      ]
+    },
+    {
+      "case": "查一下退款进展与快递进度",
+      "turn": 2,
+      "request": {
+        "q": "先看物流",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-1-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "退款进度",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "查一下退款进展与快递进度",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-1-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "查一下退款进展与快递进度",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-1-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "配送进展、退款进度",
+      "turn": 1,
+      "request": {
+        "q": "拆封了还能退吗，配送进展、退款进度",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-2-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "退款审核中，尚未到账"
+      },
+      "errors": [
+        "route",
+        "choices",
+        "text"
+      ]
+    },
+    {
+      "case": "配送进展、退款进度",
+      "turn": 2,
+      "request": {
+        "q": "先看退款",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-2-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "物流进度",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-05-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "next_query",
+        "text"
+      ]
+    },
+    {
+      "case": "配送进展、退款进度",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-2-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "配送进展、退款进度",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-2-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "帮我查一下订单号：Ａ１０１ 的物流状态及退款进展",
+      "turn": 1,
+      "request": {
+        "q": "拆封了还能退吗，帮我查一下订单号：Ａ１０１ 的物流状态及退款进展",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-3-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2",
+          "A-WEAR-05-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。 审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。"
+      },
+      "errors": [
+        "route",
+        "refs",
+        "choices",
+        "text"
+      ]
+    },
+    {
+      "case": "帮我查一下订单号：Ａ１０１ 的物流状态及退款进展",
+      "turn": 2,
+      "request": {
+        "q": "先看物流",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-3-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "退款进度",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "帮我查一下订单号：Ａ１０１ 的物流状态及退款进展",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-3-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "帮我查一下订单号：Ａ１０１ 的物流状态及退款进展",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-3-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "退款进度跟包裹进度",
+      "turn": 1,
+      "request": {
+        "q": "退款进度跟包裹进度，拆封了还能退吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-4-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "退款审核中，尚未到账"
+      },
+      "errors": [
+        "route",
+        "choices",
+        "text"
+      ]
+    },
+    {
+      "case": "退款进度跟包裹进度",
+      "turn": 2,
+      "request": {
+        "q": "先看退款",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-4-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "物流进度",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-05-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "next_query",
+        "text"
+      ]
+    },
+    {
+      "case": "退款进度跟包裹进度",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-4-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "退款进度跟包裹进度",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-4-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "快递进展和退款进展",
+      "turn": 1,
+      "request": {
+        "q": "快递进展和退款进展，拆封了还能退吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-5-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2",
+          "A-WEAR-05-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。 审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。"
+      },
+      "errors": [
+        "route",
+        "refs",
+        "choices",
+        "text"
+      ]
+    },
+    {
+      "case": "快递进展和退款进展",
+      "turn": 2,
+      "request": {
+        "q": "先看物流",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-5-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "退款进度",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "快递进展和退款进展",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-5-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "快递进展和退款进展",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-5-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "退款和配送进展",
+      "turn": 1,
+      "request": {
+        "q": "拆封了还能退吗，退款和配送进展",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-6-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2",
+          "A-WEAR-05-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。 审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。"
+      },
+      "errors": [
+        "route",
+        "refs",
+        "choices",
+        "text"
+      ]
+    },
+    {
+      "case": "退款和配送进展",
+      "turn": 2,
+      "request": {
+        "q": "先看退款",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-6-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "物流进度",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-05-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "next_query",
+        "text"
+      ]
+    },
+    {
+      "case": "退款和配送进展",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-6-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "退款和配送进展",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-6-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "包裹与退款的状态",
+      "turn": 1,
+      "request": {
+        "q": "拆封了还能退吗，包裹与退款的状态",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-7-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2",
+          "A-WEAR-05-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。 审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。"
+      },
+      "errors": [
+        "route",
+        "refs",
+        "choices",
+        "text"
+      ]
+    },
+    {
+      "case": "包裹与退款的状态",
+      "turn": 2,
+      "request": {
+        "q": "先看物流",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-7-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "退款进度",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "包裹与退款的状态",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-7-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "包裹与退款的状态",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-7-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "订单编号 A101 的退款和快递分别到哪了",
+      "turn": 1,
+      "request": {
+        "q": "订单编号 A101 的退款和快递分别到哪了，拆封了还能退吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-8-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "text": "请问先查询退款进度还是物流进度？"
+      },
+      "errors": []
+    },
+    {
+      "case": "订单编号 A101 的退款和快递分别到哪了",
+      "turn": 2,
+      "request": {
+        "q": "先看退款",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-8-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "物流进度",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "物流进度",
+        "reason": "",
+        "text": "退款审核中，尚未到账"
+      },
+      "errors": []
+    },
+    {
+      "case": "订单编号 A101 的退款和快递分别到哪了",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-8-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "text": "已签收 · 2026-12-17"
+      },
+      "errors": []
+    },
+    {
+      "case": "订单编号 A101 的退款和快递分别到哪了",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-8-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。"
+      },
+      "errors": []
+    },
+    {
+      "case": "物流状态，退款审核通过了吗",
+      "turn": 1,
+      "request": {
+        "q": "物流状态，退款审核通过了吗，拆封了还能退吗",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-9-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "text": "请问先查询退款进度还是物流进度？"
+      },
+      "errors": []
+    },
+    {
+      "case": "物流状态，退款审核通过了吗",
+      "turn": 2,
+      "request": {
+        "q": "先看物流",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-9-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "退款进度",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "退款进度",
+        "reason": "",
+        "text": "已签收 · 2026-12-17"
+      },
+      "errors": []
+    },
+    {
+      "case": "物流状态，退款审核通过了吗",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-9-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "text": "退款审核中，尚未到账"
+      },
+      "errors": []
+    },
+    {
+      "case": "物流状态，退款审核通过了吗",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-9-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 3 天。若仅拆外包装、吊牌完整且未穿洗，可申请退货。"
+      },
+      "errors": []
+    },
+    {
+      "case": "退款状态怎么样，还有快递签收了没",
+      "turn": 1,
+      "request": {
+        "q": "拆封了还能退吗，退款状态怎么样，还有快递签收了没",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-10-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "退款审核中，尚未到账"
+      },
+      "errors": [
+        "route",
+        "choices",
+        "text"
+      ]
+    },
+    {
+      "case": "退款状态怎么样，还有快递签收了没",
+      "turn": 2,
+      "request": {
+        "q": "先看退款",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-10-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "物流进度",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-05-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "审核通过后预计 3 个工作日内原路退回。实际到账请核对订单记录。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "next_query",
+        "text"
+      ]
+    },
+    {
+      "case": "退款状态怎么样，还有快递签收了没",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-10-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "next_query",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "退款状态怎么样，还有快递签收了没",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-10-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "reason",
+        "text"
+      ]
+    },
+    {
+      "case": "退款进度和物流进度",
+      "turn": 1,
+      "request": {
+        "q": "拆封了还能退吗，退款进度和物流进度",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-11-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "contains": "先查询"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "追问",
+        "refs": [],
+        "choices": [
+          "退款进度",
+          "物流进度"
+        ],
+        "next_query": "",
+        "reason": "",
+        "text": "请问先查询退款进度还是物流进度？"
+      },
+      "errors": []
+    },
+    {
+      "case": "退款进度和物流进度",
+      "turn": 2,
+      "request": {
+        "q": "先看物流",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-11-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "退款进度",
+        "reason": "",
+        "contains": "已签收"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "退款进度",
+        "reason": "",
+        "text": "已签收 · 2026-12-17"
+      },
+      "errors": []
+    },
+    {
+      "case": "退款进度和物流进度",
+      "turn": 3,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-11-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "拆封了还能退吗",
+        "reason": "",
+        "contains": "审核中"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "退款审核中，尚未到账"
+      },
+      "errors": [
+        "next_query"
+      ]
+    },
+    {
+      "case": "退款进度和物流进度",
+      "turn": 4,
+      "request": {
+        "q": "另一项呢",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-11-pair"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-01-v2"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "吊牌完整"
+      },
+      "actual": {
+        "order": "",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "需要核实诉求或人工处理",
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "errors": [
+        "order",
+        "route",
+        "refs",
+        "reason",
+        "text"
+      ]
+    }
+  ]
+}
