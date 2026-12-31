@@ -220,7 +220,7 @@ async function send(q, preserveDraft = false) {
         esc(r.reason) +
         (r.choices?.length ? '<div class="choices">' +
           r.choices.map(c => '<button type="button" data-choice="' + esc(c) + '">' +
-            esc(c) + '</button>').join("") + '</div>' : "") +
+            esc(c) + (r.choice_topics?.[c] ? ' · ' + esc(r.choice_topics[c]) : '') + '</button>').join("") + '</div>' : "") +
         (r.next_query ? '<div class="tracking-next"><button type="button" data-choice="' +
           esc(r.next_query) + '">'
           + (r.next_kind === "policy" ? "继续问 · " : "继续查") + esc(r.next_query) + ' →</button></div>' : "") +

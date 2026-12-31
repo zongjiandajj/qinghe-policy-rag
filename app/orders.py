@@ -152,3 +152,31 @@ def related_lookup(route, question, refs):
         if refs[0]["topic"] == "dispatch":
             return {"label": "核对本单物流进度", "query": "物流进度"}
     return None
+
+
+def progress_by_order(question, codes):
+    """Accept a list only if every clause binds one distinct ID to one lookup."""
+    plan = {}
+    for clause in CLAUSE.findall(question):
+        if not clause.strip():
+            continue
+        ids = ORDER_ID.findall(clause)
+        if len(ids) != 1 or ids[0] in plan:
+            return {}
+        request = ORDER_ID.sub("", clause).strip()
+        if REFUND_STATUS.fullmatch(request):
+            plan[ids[0]] = TRACKING_OPTIONS[0]
+        elif SHIPPING_STATUS.fullmatch(request):
+            plan[ids[0]] = TRACKING_OPTIONS[1]
+        else:
+            return {}
+    return plan if list(plan) == codes and len(plan) > 1 else {}
+
+
+def separate_requests(question):
+    """A status phrase between IDs cannot be shared by all listed orders."""
+    parts = ORDER_ID.split(question)
+    between = [part.strip(" ，,。;；！？?!和跟与及、的") for part in parts[1:-1]]
+    return any(tracking_fields(part) for part in between) or (
+        bool(tracking_fields(question)) and any(between)
+    )

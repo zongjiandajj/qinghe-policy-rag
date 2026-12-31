@@ -275,6 +275,20 @@ def session_context(value):
         isinstance(value.get(k), str) for k in ("q", "order", "shop", "cat")
     ):
         return {}
+    if "by_order" in value:
+        plan = value["by_order"]
+        if (
+            not value["order"]
+            and value["q"] == ""
+            and isinstance(plan, dict)
+            and 2 <= len(plan) <= len(ORDERS)
+            and all(
+                code in ORDERS and topic in orders.TRACKING_OPTIONS
+                for code, topic in plan.items()
+            )
+        ):
+            return value
+        return {}
     if not value["q"].strip() or len(value["q"]) > 450:
         return {}
     if value["order"]:
@@ -308,6 +322,19 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             orders.resolve(u, code)
     multiple = len(set(typed)) > 1
     oid = "" if multiple or invalid_reference else (typed[0] if typed else a.order)
+    if "by_order" in prev:
+        # Only an explicit selection may consume a per-order plan. A fresh
+        # question or any off-list ID supersedes the entire clarification.
+        if (
+            oid in prev["by_order"]
+            and (a.shop, a.cat) == (prev["shop"], prev["cat"])
+            and (
+                orders.ORDER_ID.fullmatch(q.rstrip("呢吗？? "))
+                or q in ("这笔呢", "这单呢")
+            )
+        ):
+            q = prev["by_order"][oid]
+        prev = {}
     # Never apply a pending choice to another order, session or shop.
     remaining = ""
     deferred = ""
@@ -423,7 +450,12 @@ def ask(u, a, *, login_scope="offline", replaying=False):
     )
     lapse("鉴权与分流", start)
 
-    shared = multi_order_intent(q, wants) if multiple else None
+    plan = (
+        orders.progress_by_order(q, typed) if multiple and not invalid_reference else {}
+    )
+    shared = ""
+    if multiple and not plan and not orders.separate_requests(q):
+        shared = multi_order_intent(q, wants)
 
     def done(route, msg, refs=None, why="", key=None, *, choices=(), pending=""):
         refs = refs or []
@@ -474,6 +506,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             r["next_query"] = pending
         if choices and not replaying:
             r["choices"] = list(choices)
+            if plan:
+                r["choice_topics"] = plan
         if oid and not (replaying or pending or choices):
             related = orders.related_lookup(route, q, refs)
             if related:
@@ -487,6 +521,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             db.cache.set(
                 sess,
                 dict(
+                    **({"by_order": plan} if plan else {}),
                     q=context_q,
                     order=oid,
                     shop=o["shop"],
@@ -540,6 +575,10 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             "追问", "订单号格式不完整，请核对字母和数字，重新发送完整订单号及问题。"
         )
     if multiple:
+        if plan:
+            return done(
+                "追问", "每笔订单查询的项目不同，请选择一笔核对。", choices=tuple(plan)
+            )
         if not shared:
             return done("追问", "请一次核对一笔订单，分别说明订单号和对应问题。")
         choices = list(dict.fromkeys(typed))

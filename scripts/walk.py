@@ -367,5 +367,26 @@ with sync_playwright() as pw:
     page.select_option("#order", "")
     send("另一项呢", "人工")
     assert not page.input_value("#order")
+    for width, code, expected in [
+        (1400, "A101", "审核中"),
+        (390, "A103", "已签收"),
+        (320, "A101", "审核中"),
+    ]:
+        page.set_viewport_size({"width": width, "height": 890})
+        send("A101退款进度，A103物流状态", "每笔订单查询的项目不同")
+        expect(page.locator(".choices button")).to_have_text(
+            ["A101 · 退款进度", "A103 · 物流进度"]
+        )
+        assert not page.input_value("#order")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.fill("#q", "这份草稿不发送")
+        page.locator(".choices").scroll_into_view_if_needed()
+        if width == 390:
+            page.screenshot(path=out / "per-order.png", full_page=True)
+        page.click(f'.choices [data-choice="{code}"]')
+        expect(page.locator(".bubble").last).to_contain_text(expected)
+        expect(page.locator("#q")).to_have_value("这份草稿不发送")
+        assert page.input_value("#order") == code
+        assert not page.locator(".choices,.tracking-next").count()
     assert not errors, errors
     b.close()

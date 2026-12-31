@@ -2464,3 +2464,84 @@ def test_related_lookup_keeps_pending_priority_and_checks_live_data(client, monk
     client.post("/api/withdraw/A-WEAR-05-v1").raise_for_status()
     missing = ask(client, actual["related"]["query"])
     assert missing["route"] == "人工" and not missing["refs"] and "related" not in missing
+
+
+@pytest.mark.parametrize(
+    "code,status,query",
+    [
+        ("A101", "审核中", "退款进度"),
+        ("A103", "已签收", "物流进度"),
+    ],
+)
+def test_two_orders_keep_distinct_progress_intents(client, code, status, query):
+    initial = ask(client, "Ａ１０１退款审核通过了吗？A103的物流状态", "A090")
+    assert initial["route"] == "追问" and initial["choices"] == ["A101", "A103"]
+    assert initial["choice_topics"] == {"A101": "退款进度", "A103": "物流进度"}
+    assert not initial["order"] and not initial["refs"]
+    selected = ask(client, code, "")
+    assert selected["route"] == "订单" and status in selected["text"]
+    assert selected["order"] == code and selected["trace"]["question"] == query
+    assert not selected.get("next_query")
+    replay = client.post("/api/replay/" + selected["id"]).raise_for_status().json()
+    assert replay["after"]["question"] == query and replay["after"]["order"] == code
+
+
+def test_distinct_progress_rechecks_order_and_never_caches_status(client, monkeypatch):
+    q = "A101退款进度，A103物流进度"
+    ask(client, q, "")
+    assert ask(client, "A103", "", session="elsewhere")["route"] != "订单"
+    monkeypatch.setitem(engine.ORDERS["A103"], "shipping", "新物流记录")
+    assert ask(client, "A103", "")["text"] == "新物流记录"
+    ask(client, q, "")
+    assert ask(client, "A090", "")["route"] != "订单"
+    ask(client, q, "")
+    assert "19 日到账" in ask(client, "A103退款进度", "")["text"]
+    ask(client, q, "")
+    login(client)
+    assert ask(client, "A103", "")["route"] != "订单"
+    login(client, "one")
+    assert (
+        client.post("/api/ask", json={"q": "A101物流进度，B201退款进展"}).status_code
+        == 403
+    )
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "A101退款进度，A103物流进度，A101物流进度",
+        "A101退款进度，A103发票怎么开",
+        "A101快递到哪了，A103退款进度，另外想退货",
+        "A101退款进度和A103物流进度",
+        "A101退款进展和A103物流进度",
+        "A101开票怎么开，A103物流进度",
+    ],
+)
+def test_unclear_mapping_never_shares_another_orders_status(client, q):
+    ask(client, "退款进度")
+    result = ask(client, q)
+    assert result["route"] == "追问" and not result.get("choices")
+    assert ask(client, "A103", "")["route"] != "订单"
+
+
+def test_distinct_progress_never_guesses_when_plan_is_corrupt():
+    context = {"order": "", "shop": "A", "cat": "wear", "q": ""}
+    assert engine.session_context({**context, "q": "退款进度", "by_order": None}) == {}
+    for plan in (
+        ["A101"],
+        {"A101": "退款进度", "B201": "退货运费"},
+        {"A101": "物流进度"},
+    ):
+        assert engine.session_context({**context, "by_order": plan}) == {}
+
+
+def test_distinct_progress_missing_value_and_permission_change(client, monkeypatch):
+    pair = ask(client, "A102退款进度；A101物流进度", "")
+    assert pair["choice_topics"]["A102"] == "退款进度"
+    result = ask(client, "A102", "")
+    assert result["route"] == "人工" and "未查到进度" in result["reason"]
+    assert "退款进度" in client.get("/api/handoff/" + result["id"]).json()["text"]
+    login(client, "one")
+    ask(client, "A101退款进度，A103物流进度", "")
+    monkeypatch.setitem(engine.ORDERS["A103"], "shop", "B")
+    assert client.post("/api/ask", json={"q": "A103"}).status_code == 403

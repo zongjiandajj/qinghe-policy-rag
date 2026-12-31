@@ -137,6 +137,14 @@ with TestClient(app) as c:
     assert bad["route"] == "追问" and not bad["order"]
     assert status("这笔呢")["route"] != "订单"
     print("PASS Redis: ambiguous mobile order cannot reuse a selected order")
+    plan = status("A101退款进度，A103物流状态", "A101")
+    assert plan["choice_topics"] == {"A101":"退款进度", "A103":"物流进度"}
+    c.headers["authorization"] = c.post("/api/login/ops").raise_for_status().json()["token"]
+    assert status("A103")["route"] != "订单"
+    c.headers["authorization"] = first_token
+    selected = status("A103")
+    assert selected["trace"]["question"] == "物流进度" and "签收" in selected["text"]
+    print("PASS Redis: progress intent bound to selected order and original login")
     combined = status("我的退款一般多久到账？退款审核通过了吗", "A101")
     assert combined["route"] == "订单" and "审核中" in combined["text"]
     assert combined["next_query"] == "我的退款一般多久到账"
