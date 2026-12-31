@@ -113,17 +113,30 @@ def separate_progress(question):
 
 
 def tracking_choice(q, pending):
-    """A short reply consumes one clarification. No status values are cached."""
-    if pending == "tracking":
-        choice = re.fullmatch(
-            r"(?:先)?(?:查询|查|看)?(退款|物流|快递)(?:进度|状态)?[。？！?! ]*", q
-        )
-        if choice:
-            index = 0 if choice[1] == "退款" else 1
-            return TRACKING_OPTIONS[index], TRACKING_OPTIONS[1 - index]
-    elif pending in TRACKING_OPTIONS and (q == pending or CONTINUE.fullmatch(q)):
+    """Only consume a complete choice for this clarification, not a new request."""
+    if pending not in ("tracking", *TRACKING_OPTIONS):
+        return None
+    if pending in TRACKING_OPTIONS and CONTINUE.fullmatch(q):
         return pending, ""
-    return None
+    request = re.sub(r"^(?:先|再)", "", q.rstrip("。？！?! ")).strip()
+    # A bare topic chooses from the initial menu only. After that, require
+    # the continuation cue or an explicit request for the remaining status.
+    menu = pending == "tracking"
+    index = None
+    if REFUND_STATUS.fullmatch(request) or (
+        menu and re.fullmatch(r"(?:查询|查|看)?退款", request)
+    ):
+        index = 0
+    elif SHIPPING_STATUS.fullmatch(request) or (
+        menu and re.fullmatch(rf"(?:查询|查|看)?{PARCEL}", request)
+    ):
+        index = 1
+    if index is None:
+        return None
+    selected = TRACKING_OPTIONS[index]
+    if pending == "tracking":
+        return selected, TRACKING_OPTIONS[1 - index]
+    return (selected, "") if selected == pending else None
 
 
 def tracking_fields(q):

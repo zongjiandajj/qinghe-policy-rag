@@ -2684,3 +2684,49 @@ def test_parallel_question_preserves_item_condition_and_authorization(client):
     assert not ask(client,"退款和配送政策是什么").get("choices")
     login(client,"one")
     assert client.post("/api/ask",json={"q":"B201的"+q}).status_code==403
+
+
+@pytest.mark.parametrize(
+    "first,second,last",
+    [
+        ("订单号：Ａ１０１ 先看物流", "A101的退款进展", "A101另一项呢"),
+        ("先查A101的快递状态", "订单编号是 A101 的退款审核通过了吗", "另一项呢"),
+        ("A101，先看配送", "订单 A101，另一项呢？", "订单 A101，拆封了还能退吗"),
+        ("先查物流", "再看退款进度", "A101的另一项呢"),
+    ],
+)
+def test_same_number_preserves_questions_and_rechecks_policy(client, first, second, last):
+    q = "订单编号 A101 的物流状态和退款状态，拆封了还能退吗"
+    assert ask(client, q, "")["choices"] == ["退款进度", "物流进度"]
+    shipment = ask(client, first, "")
+    assert shipment["route"] == "订单" and shipment.get("next_query") == "退款进度"
+    assert "已签收" in shipment["text"] and not shipment["refs"]
+    refund = ask(client, second, "")
+    assert refund["route"] == "订单" and "审核中" in refund["text"]
+    assert refund["next_query"] == "拆封了还能退吗" and not refund["refs"]
+    policy = ask(client,last,"")
+    assert policy["order"]=="A101" and policy["refs"][0]["id"]=="A-WEAR-01-v2"
+    assert policy["trace"]["question"]=="拆封了还能退吗"
+    assert not ask(client,"另一项呢","").get("refs")
+
+
+def test_same_tracking_choice_reloads_status_after_missing_value(client, monkeypatch):
+    ask(client,"退款和物流状态，退货运费谁出")
+    assert ask(client,"A101退款进度","")["next_query"]=="物流进度"
+    monkeypatch.setitem(engine.ORDERS["A101"],"shipping",None)
+    r = ask(client,"订单编号 A101 的物流进展","")
+    assert r["route"]=="人工" and r["next_query"]=="退货运费谁出"
+    assert "已签收" not in r["text"]
+    assert ask(client,"另一项呢","")["trace"]["topics"]==["freight"]
+
+
+@pytest.mark.parametrize("continuation",[
+    "订单号 A103 物流进度", "Ａ１０的物流状态", "A101 和 A103 的物流状态",
+    "A101物流进度，帮我直接退款", "A101的物流进度，发票怎么开",
+])
+def test_pending_status_never_consumes_a_different_request(client, continuation):
+    ask(client,"退款和物流进度，拆封了还能退吗")
+    assert ask(client,"先看退款","")["next_query"]=="物流进度"
+    result=ask(client,continuation,"")
+    assert result.get("next_query")!="拆封了还能退吗"
+    assert "拆封" not in ask(client,"另一项呢","")["text"]

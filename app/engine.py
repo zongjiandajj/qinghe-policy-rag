@@ -344,8 +344,12 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         prev.get("order")
         and (prev["shop"], prev["cat"]) == (a.shop, a.cat)
         and (not oid or oid == prev["order"])
+        and len(typed) <= 1
     ):
-        choice = orders.tracking_choice(q, prev.get("pending"))
+        # Only peel an explicit selector after permission and order matching.
+        # Keep q intact if the remainder is a new question or an action.
+        reply = orders.without_orders(q).strip(" ，,") if typed else q
+        choice = orders.tracking_choice(reply, prev.get("pending"))
         if choice or prev.get("pending") == "policy":
             source = prev.get("progress_question") or prev["q"]
             if (
@@ -356,7 +360,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
                 rest = policy_remainder(source)
                 if choice and rest:
                     progress_question, deferred = source, rest
-                elif rest and (q == rest or orders.CONTINUE.fullmatch(q)):
+                elif rest and (reply == rest or orders.CONTINUE.fullmatch(reply)):
                     choice = (rest, "")
         if choice:
             oid = prev["order"]

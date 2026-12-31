@@ -154,6 +154,11 @@ with TestClient(app) as c:
     assert status("先看物流")["next_query"] == "退款进度"
     assert status("另一项呢")["next_query"] == "拆封了还能退吗"
     assert status("另一项呢")["reason"] == "缺少适用条款"
+    assert status("退款和物流进展，拆封了还能退吗", "A101")["choices"] == ["退款进度", "物流进度"]
+    assert status("订单号：Ａ１０１，先查快递状态")["next_query"] == "退款进度"
+    assert status("A101 的退款进展")["next_query"] == "拆封了还能退吗"
+    assert status("订单号 A101，另一项呢")["reason"] == "缺少适用条款"
+    print("PASS Redis: same-order selectors keep pending questions and recheck withdrawal")
     print("PASS Redis: progress intent bound to selected order and original login")
     combined = status("我的退款一般多久到账？退款审核通过了吗", "A101")
     assert combined["route"] == "订单" and "审核中" in combined["text"]
