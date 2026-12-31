@@ -2602,3 +2602,39 @@ def test_named_order_not_assigned_to_another_item_or_policy(client):
     login(client, "one")
     body = {"q": "订单号A101 和订单编号 Ｂ２０１ 的物流状态"}
     assert client.post("/api/ask", json=body).status_code == 403
+
+
+def test_archived_example_is_operator_only_and_not_a_live_query(client):
+    from app.lifecycle import ARCHIVE
+
+    ask(client, "优惠券可以叠加吗")
+    before = client.get("/api/log").json()
+    policies = client.get("/api/manage").json()
+    r = client.get("/api/lifecycle").raise_for_status().json()
+    assert r == json.loads(ARCHIVE.read_text())
+    assert client.get("/api/log").json() == before
+    assert client.get("/api/manage").json() == policies
+    login(client, "one")
+    assert client.get("/api/lifecycle").status_code == 403
+    client.headers.pop("authorization")
+    assert client.get("/api/lifecycle").status_code == 401
+
+
+@pytest.mark.parametrize("fault", ["missing", "syntax", "truncated", "mismatch", "swapped"])
+def test_invalid_example_leaves_live_replay_available(client, tmp_path, monkeypatch, fault):
+    from app import lifecycle
+
+    data = json.loads(lifecycle.ARCHIVE.read_text())
+    path = tmp_path / "example.json"
+    monkeypatch.setattr(lifecycle, "ARCHIVE", path)
+    if fault == "truncated":
+        data["rows"].pop()
+    elif fault == "mismatch":
+        data["rows"][0]["observed"]["route"] = "人工"
+    elif fault == "swapped":
+        data["rows"].reverse()
+    if fault != "missing":
+        path.write_text("{" if fault == "syntax" else json.dumps(data))
+    response = client.get("/api/lifecycle")
+    assert response.status_code == 503 and "示例" in response.json()["detail"]
+    assert client.get("/api/log").is_success

@@ -331,6 +331,61 @@ function replaySummary({ before, after, changes }) {
     <p class="muted">用当前权限与政策重新处理原问题，跳过答案缓存。摘要只比较答复正文，路由与引用单独核对。</p>
   </article>`;
 }
+function bindLifecycle(valid) {
+  const example = $("coupon-example"), body = $("coupon-body");
+  const notes = {
+    "原版生效": "两笔订单都适用第 1 版。缓存命中后，只有原登录可以打开引用。",
+    "审核未发布": "第 2 版仍在审核。A101 的缓存和原引用继续使用第 1 版。",
+    "换版后": "第 2 版从 12 月 13 日生效。A101 在这之后购买，原引用失效。A090 仍适用第 1 版。",
+    "撤回后": "撤回第 2 版没有延长第 1 版的有效期。A101 缺少适用条款，转人工。A090 仍可使用原引用。"
+  };
+  const describe = r => {
+    if (r.status) return ["HTTP " + r.status, r.detail || r.policy + " · 购买日 " + r.date];
+    if (r.answer) return ["重跑 → " + r.route, [
+      r.removed.length ? "移除 " + r.removed.join("、") : "",
+      r.added.length ? "新增 " + r.added.join("、") : "",
+      r.answer === "changed" ? "答复变化" : "答复不变"
+    ].filter(Boolean).join(" · ")];
+    return [r.route, [r.refs.join("、"),r.text].filter(Boolean).join(" · ")];
+  };
+  let loading = false, loaded = false;
+  example.ontoggle = async () => {
+    if (!example.open || loaded || loading) return;
+    loading = true;
+    body.textContent = "正在读取固定示例…";
+    try {
+      const data = await api("lifecycle", undefined, null, false);
+      if (!valid()) return;
+      const phases = [...new Set(data.rows.map(r => r.phase))];
+      body.innerHTML = `<div class="row"><b>${esc(data.question)}</b>
+        <span class="muted">离线合成记录 · 已通过 ${data.passed} / ${data.total} 步</span></div>
+        <p>按购买日判断 · A090 在 2026-11-26 购买，A101 在 2026-12-15 购买。查看示例不会改动当前政策和对话。</p>
+        <div class="coupon-steps" aria-label="选择政策阶段">${phases.map((phase,i) =>
+          `<button type="button" data-stage="${i}">${i+1}　${esc(phase)}</button>`).join("")}</div>
+        <div id="coupon-rows" aria-live="polite"></div>`;
+      const buttons = [...body.querySelectorAll("button")];
+      function choose(i) {
+        buttons.forEach((b,j) => b.setAttribute("aria-pressed",String(i===j)));
+        const phase = phases[i];
+        $("coupon-rows").innerHTML = `<p>${esc(notes[phase])}</p>` +
+          data.rows.map((row,index) => {
+            if (row.phase !== phase) return "";
+            const [status, text] = describe(row.observed);
+            return `<div class="coupon-check"><span>${String(index+1).padStart(2,"0")}　${esc(row.step)}</span>
+              <b>${esc(status)}</b><span>${esc(text)}</span></div>`;
+          }).join("");
+      }
+      buttons.forEach((b,i) => b.onclick=() => choose(i));
+      choose(2);
+      loaded = true;
+    } catch {
+      if (valid()) body.textContent = "换版示例暂不可用。可关闭重试，或继续回放自己的记录。";
+    } finally {
+      loading = false;
+    }
+  };
+}
+
 let labVisit = 0;
 async function labPage(traceId = "") {
   const visit = ++labVisit, e = epoch, logs = await api("log");
@@ -340,9 +395,12 @@ async function labPage(traceId = "") {
   $("lab").innerHTML =
     `<article class="pad"><div class="row"><input id="cq" style="flex:1;min-width:200px" value="${esc(last?.question || "这单拆封了还能退吗？")}"><select id="co" style="width:auto">${me.orders.map((o) => opt(o.id, o.id + " · " + o.item)).join("")}</select><button id="compare" class="primary">同题检索对照</button><button id="export">导出 JSON</button></div>
  <p class="muted">两侧使用同一份授权条款，跳过 FAQ 和生成。${me.mode.search === "BGE-M3" ? "比较单路稠密与双路融合，使用相同的候选预算和重排器。" : "比较原问和补充主题词后的 BM25 排序。试选 B201，输入“多久交给快递，街道填错了还有救吗”。"}</p>
+ <details id="coupon-example"><summary>换版示例 · 为什么同一张券在两笔订单上结果不同？</summary>
+   <div id="coupon-body"></div></details>
  ${routeSummary(logs)}
  <div class="row"><select id="records" aria-label="选择历史记录" style="flex:1"></select><button id="replay">回放原记录</button><button id="again">按当前政策重跑</button></div>
  </article><div id="differences" aria-live="polite"></div><div id="results"></div>`;
+  bindLifecycle(valid);
   const show = (items, diff = null) => {
     report = items;
     $("export").disabled = !items.length;

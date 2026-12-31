@@ -188,6 +188,13 @@ def compare(a: engine.Ask, u=Depends(admin)):
     return contrast(u, a)
 
 
+@app.get("/api/lifecycle")
+def lifecycle_example(u=Depends(admin)):
+    from .lifecycle import example
+
+    return example()
+
+
 @app.get("/api/log")
 def history(u=Depends(admin)):
     return db.recent_traces(u)

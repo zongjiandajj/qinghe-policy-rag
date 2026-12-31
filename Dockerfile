@@ -12,6 +12,7 @@ RUN --mount=type=bind,source=vendor,target=/deps,ro \
     if [ "$SEARCH" = 1 ]; then python -c "import pymilvus,onnxruntime,tokenizers"; fi; \
     python -c "import fastapi,jieba,rank_bm25,redis,pymysql,sqlalchemy,openpyxl,pypdf"
 COPY app ./app
+COPY docs/results/policy-lifecycle.json ./docs/results/policy-lifecycle.json
 COPY examples ./examples
 RUN mkdir -p .local && chown 65534 .local
 USER 65534

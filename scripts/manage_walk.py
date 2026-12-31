@@ -75,6 +75,25 @@ with sync_playwright() as pw:
     p.wait_for_selector("#records")
     assert p.input_value("#cq") == "优惠券可以叠加吗"
     assert "缓存" in p.inner_text("#results")
+    p.click("#coupon-example summary")
+    p.wait_for_selector("#coupon-rows")
+    assert p.locator(".coupon-check").count() == 7
+    assert "A-WEAR-03-v2" in p.inner_text("#coupon-rows")
+    for step, count, check in [(0,5,"HTTP 404"),(1,2,"缓存"),(2,7,"旧引用失效"),(3,6,"转人工")]:
+        p.click(f'#coupon-body [data-stage="{step}"]')
+        assert p.locator(".coupon-check").count() == count
+        assert check in p.inner_text("#coupon-rows")
+        assert p.locator('#coupon-body [aria-pressed="true"]').count() == 1
+    for width in (1376,390,320):
+        p.set_viewport_size({"width":width,"height":940})
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert p.locator("#coupon-example").evaluate("e=>e.scrollWidth<=e.clientWidth")
+        if width != 320:
+            name = "coupon" if width == 1376 else "coupon-mobile"
+            p.locator("#coupon-example").screenshot(path=out / f"{name}.png")
+    p.set_viewport_size({"width":1376,"height":940})
+    p.click("#coupon-example summary")
+    assert "缓存" in p.inner_text("#results")
     p.click("text=知识管理")
     p.wait_for_selector("button[data-impact=A-WEAR-03-v2]")
     p.click("button[data-id=A-WEAR-03-v2]")
