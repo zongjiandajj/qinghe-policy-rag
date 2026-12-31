@@ -25,7 +25,39 @@ STATUS_CLAUSE = re.compile(
     rf"(?:{BOTH.pattern}|退款(?:进度|状态|到账了吗|到账没|到哪了)|物流(?:进度|在哪|到哪了)|"
     r"(?:快递|包裹)到哪了|快递在哪|发货了吗|签收了吗)"
 )
-ORDER_ID = re.compile(r"(?<![A-Z0-9])[AB]\d{3,}(?!\d)", re.IGNORECASE)
+ORDER_ID = re.compile(r"(?<![A-Z0-9])[AB][0-9]{3,}(?![A-Z0-9])", re.I | re.ASCII)
+# Only fold the width of characters inside a recognized order number. Do not
+# normalize unrelated words, names or punctuation in the original utterance.
+WIDTH = str.maketrans({i + 0xFEE0: i for i in range(33, 127)})
+REFERENCE = re.compile(
+    r"(?<![A-Z0-9])(?:[AB][ \t-]*[0-9](?=[0-9]|[OI][0-9])|(?:[A-Z]|[AB]{2})[ \t-]*[0-9]{3})[A-Z0-9_-]*"
+    r"|(?:订单号|订单编号)[为是: ]*(?P<named>[A-Z0-9_-]+)",
+    re.I | re.ASCII,
+)
+
+
+CONTACT = re.compile(r"(?:微信号?|邮箱|联系号|账号|货号|型号|款号|编码)[为是: ]*$")
+
+
+def references(question):
+    """Return the canonical question, complete IDs, and any incomplete selector."""
+    codes, parts = [], []
+    invalid, start = False, 0
+    folded = question.translate(WIDTH)
+    for match in REFERENCE.finditer(folded):
+        if CONTACT.search(folded[: match.start()]) or folded[match.end() :].startswith(
+            "@"
+        ):
+            continue
+        left, right = match.span("named" if match["named"] else 0)
+        token = folded[left:right].upper()
+        if not ORDER_ID.fullmatch(token):
+            invalid = True
+            continue
+        codes.append(token)
+        parts.extend([question[start:left], token])
+        start = right
+    return "".join([*parts, question[start:]]), codes, invalid
 
 
 def separate_progress(question):

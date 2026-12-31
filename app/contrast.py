@@ -2,7 +2,7 @@
 
 import os
 
-from . import engine, search
+from . import engine, orders, search
 from . import store as db
 from .data import ORDERS, TODAY, seed
 from .eval import CASES, gold, rank_snapshot
@@ -53,6 +53,12 @@ def compare(u, request):
     q = request.q.strip()
     db.require(q, "请输入对照问题", 422)
     db.require(db.allowed(u, ORDERS.get(request.order)))
+    q, codes, invalid = orders.references(q)
+    db.require(
+        not invalid and all(code == request.order for code in codes),
+        "请核对问题中的订单号，须与所选订单一致",
+        422,
+    )
     order = dict(ORDERS[request.order], applied=TODAY)
     docs = db.snapshot(u, order)
     use_vector = os.getenv("QH_MODE") == "BGE-M3"

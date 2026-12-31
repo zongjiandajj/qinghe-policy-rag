@@ -194,6 +194,16 @@ with sync_playwright() as pw:
         assert page.input_value("#order") == "A103"
         assert not page.locator(".tracking-next").count()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    for width in (1400, 390, 320):
+        page.set_viewport_size({"width": width, "height": 844})
+        page.select_option("#order", "A101")
+        send("Ａ１０３的退款进度", "19 日到账")
+        assert page.input_value("#order") == "A103"
+        send("A101X物流进度", "订单号格式")
+        assert page.input_value("#order") == ""
+        assert not page.locator(".tracking-next,.choices").count()
+        assert "已签收" not in page.locator(".bubble").last.inner_text()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.select_option("#role", "one")
     page.wait_for_function("document.querySelectorAll('#scope option').length===1")
     assert page.locator("nav button:visible").count() == 1

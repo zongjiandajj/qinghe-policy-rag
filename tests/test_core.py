@@ -2179,3 +2179,130 @@ def test_size_reply_cannot_reassign_prior_progress_and_condition(client):
     result = ask(client, "小号呢", "A103")
     assert "next_query" not in result and result["route"] != "订单"
     assert "穿过了" not in result["trace"]["question"]
+
+
+@pytest.mark.parametrize("typed", ["Ａ１０３", "ａ１０３", "A１０３", "ａ103", "a103"])
+def test_mobile_order_input_overrides_selected_order_and_keeps_normal_acl(
+    client, typed
+):
+    answer = ask(client, f"帮我查{typed}的退款进度", "A101")
+    assert answer["order"] == "A103" and "19 日到账" in answer["text"]
+    assert "审核中" not in answer["text"]
+    assert ask(client, "这笔呢", "")["order"] == "A103"
+    replay = client.post("/api/replay/" + answer["id"]).raise_for_status().json()
+    assert replay["after"]["order"] == "A103" and replay["changes"]["answer"] == "same"
+
+
+def test_fullwidth_multi_order_and_followup(client):
+    assert ask(client, "我的退款到账没", "")["route"] == "追问"
+    assert "19 日到账" in ask(client, "Ａ１０３", "")["text"]
+    pair = ask(client, "Ａ１０１ 和 a１０３ 的物流进度", "")
+    assert pair["choices"] == ["A101", "A103"] and not pair["order"]
+    assert "12-16" in ask(client, "ａ１０３", "")["text"]
+    login(client, "one")
+    for q in (
+        "Ａ１０１ 和 ｂ２０１ 的退款进度",
+        "Ｂ２０１的运费",
+        "Ａ１０ 和 B201 的进度",
+    ):
+        assert client.post("/api/ask", json=dict(q=q, order="A101")).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "A10",
+        "A103X",
+        "A1O3",
+        "B20I",
+        "A-103",
+        "A 103",
+        "A101B201",
+        "A１０１－２",
+        "AA103",
+        "C103",
+        "Ａ１０",
+        "订单号：103",
+        "订单编号为１０３",
+        "订单号：A1",
+        "订单号是A",
+        "订单编号XX103",
+    ],
+)
+def test_malformed_order_does_not_fall_back_to_selected_status(
+    client, monkeypatch, typed
+):
+    def fail(*args):
+        raise AssertionError(
+            "must not read status or retrieve policy for an ambiguous order"
+        )
+
+    monkeypatch.setattr(engine.orders, "progress", fail)
+    monkeypatch.setattr(engine.search, "retrieve", fail)
+    for topic in ("物流进度", "退货运费谁承担"):
+        response = ask(client, f"{typed}的{topic}", "A101")
+        assert response["route"] == "追问" and "订单号格式" in response["text"]
+        assert not response["refs"] and not response["order"]
+        assert not {"next_query", "choices", "handoff"} & response.keys()
+        assert not any(response["trace"]["calls"].values())
+        assert not response["trace"]["filters"].get("id")
+
+
+def test_malformed_order_clears_pending_question_and_replay_preserves_current_session(
+    client,
+):
+    assert ask(client, "物流进度，拆封了还能退吗")["next_kind"] == "policy"
+    response = ask(client, "A101 和 A10 的退款进度", "A101")
+    assert not response["order"] and not response.get("choices")
+    assert not ask(client, "另一项呢", "")["refs"]
+    assert "19 日到账" in ask(client, "Ａ１０３的退款进度", "")["text"]
+    replay = client.post("/api/replay/" + response["id"]).raise_for_status().json()
+    assert replay["after"]["route"] == "追问" and not replay["after"]["order"]
+    assert ask(client, "这单呢", "")["order"] == "A103"
+
+
+def test_malformed_order_cannot_bind_to_next_bare_order_number(client):
+    assert ask(client, "A101X退款进度", "A103")["route"] == "追问"
+    assert ask(client, "A101", "")["route"] != "订单"
+
+
+def test_compare_must_not_rank_the_wrong_order(client, monkeypatch):
+    from app import contrast
+
+    monkeypatch.setattr(
+        contrast, "rank_snapshot", lambda *args: pytest.fail("order mismatch")
+    )
+    for q in ("A103退货政策", "Ａ１０３能退吗", "Ａ１０的运费", "A101 和 B201 能退吗"):
+        result = client.post("/api/compare", json=dict(q=q, order="A101"))
+        assert result.status_code == 422 and "订单号" in result.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "q",
+    ["穿了2天，拆封还能退吗", "开发票需要填18位税号吗", "v2退货政策", "衬衫胸围112吗"],
+)
+def test_numbers_and_versions_are_not_order_codes(client, q):
+    answer = ask(client, q)
+    assert answer["order"] == "A101" and "订单号格式" not in answer["text"]
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        "微信号：a103",
+        "邮箱A103@example.com",
+        "型号为Ａ１０３",
+        "货号B201",
+        "B5纸",
+        "B2B",
+    ],
+)
+def test_contact_and_catalog_codes_do_not_change_the_selected_order(client, other):
+    answer = ask(client, f"{other}，这单退款进度", "A101")
+    assert answer["order"] == "A101" and "审核中" in answer["text"]
+
+
+def test_named_order_preserves_unrelated_width_in_audit(client):
+    answer = ask(client, "订单号：ａ１０３，退款进度，备注ＸＹ")
+    assert answer["order"] == "A103"
+    assert answer["trace"]["question"] == "订单号：A103，退款进度，备注ＸＹ"

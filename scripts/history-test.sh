@@ -131,6 +131,12 @@ with TestClient(app) as c:
     assert trial["after"]["route"] == "人工"
     assert trial["changes"] == {"added": [], "removed": [key], "answer": "changed"}
     assert ask()["route"] == "人工"
+    mobile = status("Ａ１０３的退款进度", "A101")
+    assert mobile["order"] == "A103" and "19 日到账" in mobile["text"]
+    bad = status("A101X的物流进度", "A103")
+    assert bad["route"] == "追问" and not bad["order"]
+    assert status("这笔呢")["route"] != "订单"
+    print("PASS Redis: ambiguous mobile order cannot reuse a selected order")
     print("PASS MySQL / Redis: newest 25, login isolation, replay, withdrawal, stale cache exclusion")
 PY
 compose_history stop redis

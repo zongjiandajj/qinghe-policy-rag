@@ -291,12 +291,14 @@ def ask(u, a, *, login_scope="offline", replaying=False):
     db.require(db.allowed(u, dict(shop=a.shop, cat=a.cat)))
     sess = "session:" + db.digest([u, login_scope, a.session])
     prev = {} if replaying else session_context(db.cache.read(sess))
-    typed = orders.ORDER_ID.findall(q.upper())
+    q, typed, invalid_reference = orders.references(q)
+    if invalid_reference:
+        prev = {}
     for code in typed + [a.order]:
         if code:
             orders.resolve(u, code)
     multiple = len(set(typed)) > 1
-    oid = "" if multiple else (typed[0] if typed else a.order)
+    oid = "" if multiple or invalid_reference else (typed[0] if typed else a.order)
     # Never apply a pending choice to another order, session or shop.
     remaining = ""
     deferred = ""
@@ -463,7 +465,9 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             r["next_query"] = pending
         if choices and not replaying:
             r["choices"] = list(choices)
-        if not replaying:
+        if invalid_reference and not replaying:
+            db.cache.set(sess, {})
+        elif not replaying:
             context_q = shared if multiple else orders.ORDER_ID.sub("", q)
             # The trace always describes this step only. Keep the original
             # question solely for the next in-scope, explicit status choice.
@@ -518,6 +522,10 @@ def ask(u, a, *, login_scope="offline", replaying=False):
     def human(why, refs=None):
         return done("人工", "暂时无法确认，请转交专员核实。", refs, why)
 
+    if invalid_reference:
+        return done(
+            "追问", "订单号格式不完整，请核对字母和数字，重新发送完整订单号及问题。"
+        )
     if multiple:
         if not shared:
             return done("追问", "请一次核对一笔订单，分别说明订单号和对应问题。")
