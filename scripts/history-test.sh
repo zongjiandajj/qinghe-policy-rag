@@ -144,6 +144,11 @@ with TestClient(app) as c:
     c.headers["authorization"] = first_token
     selected = status("A103")
     assert selected["trace"]["question"] == "物流进度" and "签收" in selected["text"]
+    named = status("订单号 A101 的退款进展，订单编号为 Ａ１０３ 的物流状态")
+    assert named["choice_topics"] == plan["choice_topics"]
+    assert "审核中" in status("订单编号：Ａ１０１")["text"]
+    assert status("订单号 A101 和订单编号 A103 的退款进展")["choices"] == ["A101", "A103"]
+    assert "19 日到账" in status("订单号是 A103")["text"]
     print("PASS Redis: progress intent bound to selected order and original login")
     combined = status("我的退款一般多久到账？退款审核通过了吗", "A101")
     assert combined["route"] == "订单" and "审核中" in combined["text"]

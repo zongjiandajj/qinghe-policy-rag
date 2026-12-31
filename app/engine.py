@@ -41,8 +41,9 @@ def without_packaging(q):
 
 def followup(q):
     return bool(
-        re.fullmatch(
-            r"(?:订单[号是：: ]*)?[ABab]\d{3,}[呢吗？? ]*|(?:那|换成)?(?:这单|这笔|这款|大号|小号|标准装)呢?[？?]*",
+        orders.SELECTOR.fullmatch(q)
+        or re.fullmatch(
+            r"(?:那|换成)?(?:这单|这笔|这款|大号|小号|标准装)呢?[？?]*",
             q,
         )
         or (packaging_states(q) and PACKAGING.fullmatch(q.rstrip("呢吗。？！?! ")))
@@ -175,10 +176,10 @@ def multi_order_intent(q, wants):
         return "这单能退吗？"
     if wants == ["tracking"]:
         # Removing two order IDs may leave a leading connector before the status.
-        stripped = orders.ORDER_ID.sub("", q).lstrip(" 、和跟与及的")
+        stripped = orders.without_orders(q).lstrip(" 、和跟与及的")
         if policy_remainder(stripped) or used_item(q) or packaging_states(q):
             return ""
-    return SIZE.sub("", without_packaging(orders.ORDER_ID.sub("", q))).strip()
+    return SIZE.sub("", without_packaging(orders.without_orders(q))).strip()
 
 
 def action(q, o, parents):
@@ -329,7 +330,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             oid in prev["by_order"]
             and (a.shop, a.cat) == (prev["shop"], prev["cat"])
             and (
-                orders.ORDER_ID.fullmatch(q.rstrip("呢吗？? "))
+                orders.SELECTOR.fullmatch(q)
                 or q in ("这笔呢", "这单呢")
             )
         ):
@@ -423,7 +424,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             q = "换成" + SIZE.search(q)[0]
         elif SIZE.search(q):
             prior = SIZE.sub("", prior)
-        q = (prior + " " + orders.ORDER_ID.sub("", q)).strip()
+        q = (prior + " " + orders.without_orders(q)).strip()
         oid = oid or prev.get("order", "")
         db.require(len(q) <= 450, "请重新描述本次问题", 422)
         if oid:
@@ -515,7 +516,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         if invalid_reference and not replaying:
             db.cache.set(sess, {})
         elif not replaying:
-            context_q = shared if multiple else orders.ORDER_ID.sub("", q)
+            context_q = shared if multiple else orders.without_orders(q)
             # The trace always describes this step only. Keep the original
             # question solely for the next in-scope, explicit status choice.
             db.cache.set(

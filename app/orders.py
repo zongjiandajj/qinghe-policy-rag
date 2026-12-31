@@ -44,6 +44,21 @@ REFUND_TIME = re.compile(
     r"[^，,。；;！？?!\n]{0,10}(?:到[账帐]|退回(?!商品|货物|包裹)|退到(?:银行)?卡|回到卡)"
 )
 ORDER_ID = re.compile(r"(?<![A-Z0-9])[AB][0-9]{3,}(?![A-Z0-9])", re.I | re.ASCII)
+# Strip labels together with validated IDs for intent matching only. Do
+# not eat a comma, line break, or an intervening request between orders.
+LABEL = r"(?:订单(?:编号|号)?[为是:： \t]*)?"
+MENTION = rf"{LABEL}{ORDER_ID.pattern}"
+SELECTOR = re.compile(rf"{MENTION}[呢吗？? ]*", ORDER_ID.flags)
+ORDER_GROUP = re.compile(
+    rf"{MENTION}(?:[ \t]*[和跟与及、][ \t]*{MENTION})*[ \t]*的?[ \t]*",
+    ORDER_ID.flags,
+)
+
+
+def without_orders(text):
+    return ORDER_GROUP.sub("", text).strip()
+
+
 # Only fold the width of characters inside a recognized order number. Do not
 # normalize unrelated words, names or punctuation in the original utterance.
 WIDTH = str.maketrans({i + 0xFEE0: i for i in range(33, 127)})
@@ -79,7 +94,7 @@ def references(question):
 
 
 def separate_progress(question):
-    text = ORDER_ID.sub("", question).strip(" ，,。；;！？?!\n")
+    text = without_orders(question).strip(" ，,。；;！？?!\n")
     # Consume only complete status clauses at the edges. Keep punctuation
     # and item condition statements inside the remaining question intact.
     clauses = list(CLAUSE.finditer(text))
@@ -111,7 +126,7 @@ def tracking_fields(q):
     if BOTH.search(q):
         return ["refund", "shipping"]
     fields = set()
-    for part in CLAUSE.findall(ORDER_ID.sub("", q)):
+    for part in CLAUSE.findall(without_orders(q)):
         part = part.strip()
         if REFUND_STATUS.fullmatch(part) or (
             (not REFUND_TIME.search(part) or "还要" in part or "还需" in part)
@@ -163,7 +178,7 @@ def progress_by_order(question, codes):
         ids = ORDER_ID.findall(clause)
         if len(ids) != 1 or ids[0] in plan:
             return {}
-        request = ORDER_ID.sub("", clause).strip()
+        request = without_orders(clause)
         if REFUND_STATUS.fullmatch(request):
             plan[ids[0]] = TRACKING_OPTIONS[0]
         elif SHIPPING_STATUS.fullmatch(request):
@@ -175,7 +190,7 @@ def progress_by_order(question, codes):
 
 def separate_requests(question):
     """A status phrase between IDs cannot be shared by all listed orders."""
-    parts = ORDER_ID.split(question)
+    parts = re.split(MENTION, question, flags=ORDER_ID.flags)
     between = [part.strip(" ，,。;；！？?!和跟与及、的") for part in parts[1:-1]]
     return any(tracking_fields(part) for part in between) or (
         bool(tracking_fields(question)) and any(between)

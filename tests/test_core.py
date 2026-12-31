@@ -2545,3 +2545,60 @@ def test_distinct_progress_missing_value_and_permission_change(client, monkeypat
     ask(client, "A101退款进度，A103物流进度", "")
     monkeypatch.setitem(engine.ORDERS["A103"], "shop", "B")
     assert client.post("/api/ask", json={"q": "A103"}).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "q,expected",
+    [
+        ("订单号A103的退款进展", "19 日到账"),
+        ("订单编号为 Ａ１０３ 的退款审核通过了吗", "19 日到账"),
+        ("帮我查一下订单号：Ａ１０３ 快递签收了没", "已签收"),
+        ("查订单 A103 的配送进度", "已签收"),
+        ("A103 的物流状态", "已签收"),
+    ],
+)
+def test_named_order_progress_routes_to_current_order(client, q, expected):
+    r = ask(client, q, "A101")
+    assert r["order"] == "A103" and r["route"] == "订单"
+    assert expected in r["text"] and not r["refs"]
+    replay = client.post("/api/replay/" + r["id"]).raise_for_status().json()
+    assert replay["after"]["route"] == "订单"
+
+
+def test_named_progress_keeps_only_original_policy_question(client):
+    r = ask(client, "订单编号 A101 的配送进度，退货运费谁出")
+    assert r["route"] == "订单" and r["next_query"] == "退货运费谁出"
+    follow = ask(client, "另一项呢", "")
+    assert follow["order"] == "A101" and follow["refs"] and follow["trace"]["topics"] == ["freight"]
+
+
+@pytest.mark.parametrize(
+    "q", ["订单号 A101 和订单编号 A103 的退款进展", "A101、A103 的退款进展"]
+)
+def test_named_shared_progress_is_still_usable_after_selection(client, q):
+    pair = ask(client, q, "")
+    assert pair.get("choices") == ["A101", "A103"] and not pair["order"]
+    selected = ask(client, "订单编号：Ａ１０３", "")
+    assert selected["route"] == "订单" and "19 日到账" in selected["text"]
+
+
+def test_named_selector_consumes_only_mapped_progress(client):
+    q = "订单编号 A101 的退款进展，订单号：Ａ１０３ 的物流状态"
+    pair = ask(client, q, "")
+    assert pair.get("choice_topics") == {"A101": "退款进度", "A103": "物流进度"}
+    selected = ask(client, "订单编号是 A103 呢？", "")
+    assert selected["trace"]["question"] == "物流进度" and "已签收" in selected["text"]
+    ask(client, q, "")
+    assert "19 日到账" in ask(client, "订单号 A103 的退款进展", "")["text"]
+
+
+def test_named_order_not_assigned_to_another_item_or_policy(client):
+    pair = ask(client, "订单号 A101 的退款进展和订单号 A103 的物流状态", "")
+    assert not pair.get("choices") and pair["route"] == "追问"
+    assert ask(client, "订单编号为 A103", "")["route"] != "订单"
+    policy = ask(client, "订单号A103的退款一般多久到账", "")
+    assert policy["refs"] and policy["trace"]["topics"] == ["refund"]
+    assert ask(client, "订单编号Ａ１０的物流状态", "A101")["route"] == "追问"
+    login(client, "one")
+    body = {"q": "订单号A101 和订单编号 Ｂ２０１ 的物流状态"}
+    assert client.post("/api/ask", json=body).status_code == 403
