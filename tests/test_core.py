@@ -2306,3 +2306,45 @@ def test_named_order_preserves_unrelated_width_in_audit(client):
     answer = ask(client, "订单号：ａ１０３，退款进度，备注ＸＹ")
     assert answer["order"] == "A103"
     assert answer["trace"]["question"] == "订单号：A103，退款进度，备注ＸＹ"
+
+
+def test_coupon_lifecycle_matches_archive(client, tmp_path):
+    from pathlib import Path
+
+    from scripts.lifecycle import run
+
+    url = "sqlite:///" + str(tmp_path / "qa.db")
+    report = run(client, database=url)
+    assert report["total"] == report["passed"] == 20
+    assert report == json.loads(Path("docs/results/policy-lifecycle.json").read_text())
+    with pytest.raises(ValueError, match="全新隔离"):
+        run(client, database=url)
+
+
+def test_coupon_replay_rejects_wrong_target_before_login(client, tmp_path, monkeypatch):
+    from scripts.lifecycle import run
+
+    monkeypatch.setattr(client, "post", lambda *a, **kw: pytest.fail("unexpected write"))
+    with pytest.raises(ValueError, match="指定隔离库"):
+        run(client, database="sqlite:///" + str(tmp_path / "another.db"))
+
+
+def test_coupon_replay_detects_leaks_even_on_conflict(client, tmp_path, monkeypatch):
+    import httpx
+
+    from scripts.lifecycle import run
+
+    original = client.get
+
+    def leaked(*args, **kwargs):
+        response = original(*args, **kwargs)
+        if response.status_code == 409:
+            return httpx.Response(409, json={**response.json(), "policy": "过期原文"})
+        return response
+
+    monkeypatch.setattr(client, "get", leaked)
+    report = run(client, database="sqlite:///" + str(tmp_path / "qa.db"))
+    failed = [row for row in report["rows"] if not row["passed"]]
+    assert report["passed"] == 17 and len(failed) == 3
+    assert all(row["observed"]["unexpected_fields"] for row in failed)
+    assert "过期原文" not in json.dumps(report, ensure_ascii=False)

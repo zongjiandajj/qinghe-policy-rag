@@ -138,6 +138,16 @@ with TestClient(app) as c:
     assert status("这笔呢")["route"] != "订单"
     print("PASS Redis: ambiguous mobile order cannot reuse a selected order")
     print("PASS MySQL / Redis: newest 25, login isolation, replay, withdrawal, stale cache exclusion")
+
+    import json
+    import os
+    from pathlib import Path
+    from scripts.lifecycle import run
+
+    lifecycle = run(c, database=os.environ["QH_DB"])
+    assert lifecycle["passed"] == lifecycle["total"] == 20
+    assert lifecycle == json.loads(Path("docs/results/policy-lifecycle.json").read_text())
+    print("PASS MySQL / Redis: 20 coupon lifecycle steps match isolated SQLite replay")
 PY
 compose_history stop redis
 "$python_bin" - <<'PY'

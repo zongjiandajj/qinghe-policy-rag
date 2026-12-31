@@ -1,0 +1,385 @@
+{
+  "question": "优惠券可以叠加吗",
+  "total": 20,
+  "passed": 20,
+  "rows": [
+    {
+      "phase": "原版生效",
+      "step": "提问 · A101",
+      "expected": {
+        "order": "A101",
+        "route": "FAQ",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "observed": {
+        "order": "A101",
+        "route": "FAQ",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "原版生效",
+      "step": "提问 · A101",
+      "expected": {
+        "order": "A101",
+        "route": "缓存",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "observed": {
+        "order": "A101",
+        "route": "缓存",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "原版生效",
+      "step": "提问 · A090",
+      "expected": {
+        "order": "A090",
+        "route": "FAQ",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "observed": {
+        "order": "A090",
+        "route": "FAQ",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "原版生效",
+      "step": "另一个登录打开缓存引用",
+      "expected": {
+        "status": 404,
+        "detail": "原回答引用不可用，请重新提问"
+      },
+      "observed": {
+        "status": 404,
+        "detail": "原回答引用不可用，请重新提问"
+      },
+      "passed": true
+    },
+    {
+      "phase": "原版生效",
+      "step": "原登录打开缓存引用",
+      "expected": {
+        "status": 200,
+        "order": "A101",
+        "date": "2026-12-15",
+        "policy": "A-WEAR-03-v1",
+        "body": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "observed": {
+        "status": 200,
+        "order": "A101",
+        "date": "2026-12-15",
+        "policy": "A-WEAR-03-v1",
+        "body": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "审核未发布",
+      "step": "提问 · A101",
+      "expected": {
+        "order": "A101",
+        "route": "缓存",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "observed": {
+        "order": "A101",
+        "route": "缓存",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "审核未发布",
+      "step": "回查原版",
+      "expected": {
+        "status": 200,
+        "order": "A101",
+        "date": "2026-12-15",
+        "policy": "A-WEAR-03-v1",
+        "body": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "observed": {
+        "status": 200,
+        "order": "A101",
+        "date": "2026-12-15",
+        "policy": "A-WEAR-03-v1",
+        "body": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "换版后",
+      "step": "A101 旧引用失效",
+      "expected": {
+        "status": 409,
+        "detail": "原回答的适用政策已变化，请重新提问"
+      },
+      "observed": {
+        "status": 409,
+        "detail": "原回答的适用政策已变化，请重新提问"
+      },
+      "passed": true
+    },
+    {
+      "phase": "换版后",
+      "step": "A090 原引用仍适用",
+      "expected": {
+        "status": 200,
+        "order": "A090",
+        "date": "2026-11-26",
+        "policy": "A-WEAR-03-v1",
+        "body": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "observed": {
+        "status": 200,
+        "order": "A090",
+        "date": "2026-11-26",
+        "policy": "A-WEAR-03-v1",
+        "body": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "换版后",
+      "step": "提问 · A101",
+      "expected": {
+        "order": "A101",
+        "route": "FAQ",
+        "refs": [
+          "A-WEAR-03-v2"
+        ],
+        "text": "店铺优惠券每单限用 2 张，不能与满减叠加。"
+      },
+      "observed": {
+        "order": "A101",
+        "route": "FAQ",
+        "refs": [
+          "A-WEAR-03-v2"
+        ],
+        "text": "店铺优惠券每单限用 2 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "换版后",
+      "step": "提问 · A101",
+      "expected": {
+        "order": "A101",
+        "route": "缓存",
+        "refs": [
+          "A-WEAR-03-v2"
+        ],
+        "text": "店铺优惠券每单限用 2 张，不能与满减叠加。"
+      },
+      "observed": {
+        "order": "A101",
+        "route": "缓存",
+        "refs": [
+          "A-WEAR-03-v2"
+        ],
+        "text": "店铺优惠券每单限用 2 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "换版后",
+      "step": "提问 · A090",
+      "expected": {
+        "order": "A090",
+        "route": "FAQ",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "observed": {
+        "order": "A090",
+        "route": "FAQ",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "换版后",
+      "step": "重跑原问题 · A101",
+      "expected": {
+        "route": "FAQ",
+        "answer": "changed",
+        "added": [
+          "A-WEAR-03-v2"
+        ],
+        "removed": [
+          "A-WEAR-03-v1"
+        ]
+      },
+      "observed": {
+        "route": "FAQ",
+        "answer": "changed",
+        "added": [
+          "A-WEAR-03-v2"
+        ],
+        "removed": [
+          "A-WEAR-03-v1"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "phase": "换版后",
+      "step": "核实新版购买日",
+      "expected": {
+        "status": 200,
+        "order": "A101",
+        "date": "2026-12-15",
+        "policy": "A-WEAR-03-v2",
+        "body": "店铺优惠券每单限用 2 张，不能与满减叠加。"
+      },
+      "observed": {
+        "status": 200,
+        "order": "A101",
+        "date": "2026-12-15",
+        "policy": "A-WEAR-03-v2",
+        "body": "店铺优惠券每单限用 2 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "撤回后",
+      "step": "A101 新引用失效",
+      "expected": {
+        "status": 409,
+        "detail": "原回答的适用政策已变化，请重新提问"
+      },
+      "observed": {
+        "status": 409,
+        "detail": "原回答的适用政策已变化，请重新提问"
+      },
+      "passed": true
+    },
+    {
+      "phase": "撤回后",
+      "step": "A101 原版不可复活",
+      "expected": {
+        "status": 409,
+        "detail": "原回答的适用政策已变化，请重新提问"
+      },
+      "observed": {
+        "status": 409,
+        "detail": "原回答的适用政策已变化，请重新提问"
+      },
+      "passed": true
+    },
+    {
+      "phase": "撤回后",
+      "step": "提问 · A101",
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [],
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "observed": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [],
+        "text": "暂时无法确认，请转交专员核实。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "撤回后",
+      "step": "提问 · A090",
+      "expected": {
+        "order": "A090",
+        "route": "缓存",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "observed": {
+        "order": "A090",
+        "route": "缓存",
+        "refs": [
+          "A-WEAR-03-v1"
+        ],
+        "text": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "撤回后",
+      "step": "A090 原引用仍适用",
+      "expected": {
+        "status": 200,
+        "order": "A090",
+        "date": "2026-11-26",
+        "policy": "A-WEAR-03-v1",
+        "body": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "observed": {
+        "status": 200,
+        "order": "A090",
+        "date": "2026-11-26",
+        "policy": "A-WEAR-03-v1",
+        "body": "店铺优惠券每单限用 1 张，不能与满减叠加。"
+      },
+      "passed": true
+    },
+    {
+      "phase": "撤回后",
+      "step": "重跑原问题 · A101",
+      "expected": {
+        "route": "人工",
+        "answer": "changed",
+        "added": [],
+        "removed": [
+          "A-WEAR-03-v2"
+        ]
+      },
+      "observed": {
+        "route": "人工",
+        "answer": "changed",
+        "added": [],
+        "removed": [
+          "A-WEAR-03-v2"
+        ]
+      },
+      "passed": true
+    }
+  ]
+}

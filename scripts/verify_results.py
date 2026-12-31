@@ -41,7 +41,31 @@ def verify_lexical():
             assert observed[-1]["matched"] == group[mode]["found"]
 
 
+def verify_lifecycle():
+    data = read("policy-lifecycle")
+    rows = data["rows"]
+    assert len(rows) == data["total"] == data["passed"] == 20
+    assert [row["phase"] for row in rows] == (
+        ["原版生效"] * 5 + ["审核未发布"] * 2 + ["换版后"] * 7 + ["撤回后"] * 6
+    )
+    for row in rows:
+        assert row["passed"] is True and row["expected"] == row["observed"]
+    assert [r["observed"]["status"] for r in rows if "status" in r["observed"]] == [
+        404,
+        200,
+        200,
+        409,
+        200,
+        200,
+        409,
+        409,
+        200,
+    ]
+    assert rows[-1]["observed"]["route"] == "人工"
+
+
 def check():
+    verify_lifecycle()
     verify_lexical()
     ret = read("retrieval")
     assert ret["config"]["indexed"] == ret["config"]["children"]
