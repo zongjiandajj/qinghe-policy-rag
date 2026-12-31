@@ -136,3 +136,19 @@ def progress(user, code, question):
     order = resolve(user, code)
     fields = tracking_fields(question)
     return order[fields[0]] if len(fields) == 1 else None
+
+
+def related_lookup(route, question, refs):
+    """Suggest a fixed, independent query. Never read status or policy here."""
+    if route == "订单":
+        fields = tracking_fields(question)
+        if fields == ["refund"]:
+            return {"label": "查看一般退款时效", "query": "退款一般多久到账"}
+        if fields == ["shipping"]:
+            return {"label": "查看一般发货时效", "query": "多久发货"}
+    if route in {"FAQ", "缓存", "RAG"} and len(refs) == 1:
+        if refs[0]["topic"] == "refund":
+            return {"label": "核对本单退款进度", "query": "退款进度"}
+        if refs[0]["topic"] == "dispatch":
+            return {"label": "核对本单物流进度", "query": "物流进度"}
+    return None

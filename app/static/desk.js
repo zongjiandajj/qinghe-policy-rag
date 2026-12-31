@@ -4,13 +4,22 @@ const $ = (id) => document.getElementById(id),
 let me,
   session,
   last,
+  selectedOrder = "",
   epoch = 0;
+let noticeTimer;
+function clearNotice() {
+  clearTimeout(noticeTimer);
+  $("notice").hidden = true;
+  $("notice").textContent = "";
+}
 function warn(s) {
+  clearNotice();
   $("notice").textContent = s;
   $("notice").hidden = false;
-  setTimeout(() => ($("notice").hidden = true), 3200);
+  noticeTimer = setTimeout(clearNotice, 3200);
 }
 async function api(path, body, snapshot, notify = true) {
+  const visit = epoch;
   const headers = { Authorization: me?.token || "" },
     form = body instanceof FormData;
   if (snapshot) headers["X-Policy-Snapshot"] = snapshot;
@@ -23,12 +32,13 @@ async function api(path, body, snapshot, notify = true) {
   const obj = await res.json();
   if (!res.ok) {
     const msg = typeof obj.detail == "string" ? obj.detail : "请检查输入";
-    if (notify) warn(msg);
+    if (notify && visit === epoch) warn(msg);
     throw Error(msg);
   }
   return obj;
 }
 function reset() {
+  clearNotice();
   document.querySelector("dialog.ticket")?.close();
   epoch++;
   session = crypto.randomUUID();
@@ -97,6 +107,7 @@ function orders(id = "") {
       )
       .join("");
   $("order").value = id;
+  selectedOrder = $("order").value;
   detail();
 }
 function detail() {
@@ -165,12 +176,18 @@ function returnWindow(w) {
     <span>仅核算时间，商品状态仍须符合下方条款。</span>
   </section>`;
 }
+function relatedLookup(r) {
+  const note = r.route === "订单" ? "模拟订单记录 · 不预测完成时间" : "通用时效 · 不代表本单进度";
+  return `<div class="related-lookup"><span>${note}</span>
+    <button type="button" data-choice="${esc(r.related.query)}">${esc(r.related.label)} →</button></div>`;
+}
 function clearChoices() {
-  $("feed").querySelectorAll(".choices, .tracking-next").forEach(el => el.remove());
+  $("feed").querySelectorAll(".choices, .tracking-next, .related-lookup").forEach(el => el.remove());
 }
 async function send(q, preserveDraft = false) {
   if (!q.trim() || $("send").disabled) return;
   const e = epoch;
+  clearNotice();
   citationRequest++;
   $("source").textContent = "点击回答中的条款查看原文。";
   document.querySelector(".welcome")?.remove();
@@ -207,6 +224,7 @@ async function send(q, preserveDraft = false) {
         (r.next_query ? '<div class="tracking-next"><button type="button" data-choice="' +
           esc(r.next_query) + '">'
           + (r.next_kind === "policy" ? "继续问 · " : "继续查") + esc(r.next_query) + ' →</button></div>' : "") +
+        (r.related ? relatedLookup(r) : "") +
         returnWindow(r.return_window) +
         r.refs
           .map(
@@ -319,7 +337,11 @@ for (const s of [
   $("prompts").append(b);
 }
 $("role").onchange = login;
-function clearSelection() {
+function clearSelection(keepQuestion = false) {
+  clearNotice();
+  // Preserve an unanswered request only when attaching its first order.
+  // A delayed answer for a previous selection must not seed this session.
+  if (!keepQuestion || $("send").disabled) session = crypto.randomUUID();
   clearChoices();
   epoch++;
   last = null;
@@ -328,7 +350,12 @@ function clearSelection() {
   $("source").textContent = "接待信息已变化，请重新查询适用条款。";
 }
 $("scope").onchange = () => { clearSelection(); orders(); };
-$("order").onchange = () => { clearSelection(); detail(); };
+$("order").onchange = () => {
+  const next = $("order").value;
+  clearSelection(!selectedOrder && !!next);
+  selectedOrder = next;
+  detail();
+};
 window.addEventListener("DOMContentLoaded", login);
 
 let pairRequest = 0;

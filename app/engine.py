@@ -474,6 +474,10 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             r["next_query"] = pending
         if choices and not replaying:
             r["choices"] = list(choices)
+        if oid and not (replaying or pending or choices):
+            related = orders.related_lookup(route, q, refs)
+            if related:
+                r["related"] = related
         if invalid_reference and not replaying:
             db.cache.set(sess, {})
         elif not replaying:

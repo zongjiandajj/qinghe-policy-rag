@@ -2418,3 +2418,49 @@ def test_specific_remaining_time_prefers_real_order_over_general_policy(client, 
     answer = ask(client, q)
     assert answer["route"] == "订单" and "审核中" in answer["text"]
     assert not answer["refs"]
+
+
+@pytest.mark.parametrize(
+    "question,status,policy,topic,progress",
+    [
+        ("退款成功了没", "审核中", "退款一般多久到账", "05", "退款进度"),
+        ("快递到哪里了", "已签收", "多久发货", "04", "物流进度"),
+    ],
+)
+def test_related_lookup_switches_authorities_without_prefetch(client, monkeypatch, question, status, policy, topic, progress):
+    def fail(*args):
+        pytest.fail("unexpected speculative read")
+
+    login(client, "one")
+    with monkeypatch.context() as m:
+        m.setattr(db, "snapshot", fail)
+        order = ask(client, question)
+    assert order["route"] == "订单" and status in order["text"] and not order["refs"]
+    assert order["related"]["query"] == policy
+    with monkeypatch.context() as m:
+        m.setattr(engine.orders, "progress", fail)
+        first = ask(client, policy)
+        cached = ask(client, policy)
+    assert first["route"] == "FAQ" and cached["route"] == "缓存"
+    for source in (first, cached):
+        assert source["related"]["query"] == progress
+        assert source["refs"][0]["id"] == f"A-WEAR-{topic}-v1"
+        assert status not in source["text"] and "trace" not in source
+    assert status in ask(client, progress)["text"]
+
+
+def test_related_lookup_keeps_pending_priority_and_checks_live_data(client, monkeypatch):
+    assert "related" not in ask(client, "多久发货", "")
+    assert "related" not in ask(client, "退货运费谁付")
+    assert "related" not in ask(client, "退款进展", "A102")
+    assert "related" not in ask(client, "物流进度，发票怎么开")
+    assert "related" not in ask(client, "物流和退款进度")
+    assert "related" not in ask(client, "物流")
+    current = ask(client, "我的退款一般多久到账")
+    assert current["route"] == "RAG"
+    monkeypatch.setitem(engine.ORDERS["A101"], "refund", "新进度")
+    actual = ask(client, current["related"]["query"])
+    assert actual["text"] == "新进度"
+    client.post("/api/withdraw/A-WEAR-05-v1").raise_for_status()
+    missing = ask(client, actual["related"]["query"])
+    assert missing["route"] == "人工" and not missing["refs"] and "related" not in missing

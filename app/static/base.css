@@ -661,3 +661,13 @@ dialog.ticket {
 .impact-history small { display:block; margin:10px 0; color:#546760; }
 .impact-history div { display:flex; align-items:center; flex-wrap:wrap; gap:8px; justify-content:space-between; border-top:1px solid var(--line); padding:8px 0; font-size:13px; }
 .impact-history button { font-size:13px; max-width:100%; white-space:normal; }
+
+.related-lookup {
+  display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center;
+  border-top:1px solid #dce7e2; margin-top:12px; padding-top:9px;
+  font-size:13px; color:#526963;
+}
+.bubble .related-lookup button {
+  margin:0; white-space:normal; overflow-wrap:anywhere;
+  text-align:left; max-width:100%; font-weight:600;
+}
