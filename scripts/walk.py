@@ -299,6 +299,17 @@ with sync_playwright() as pw:
             ticket.screenshot(path=out / f"goods-{width}.png")
     page.click(".ticket [data-close]")
     expect(ticket).to_have_count(0)
+    send("袖口开线了，扣子也掉了，退货运费谁出？", "专员核查质量")
+    page.locator("[data-handoff]").last.click()
+    expect(ticket.locator("pre")).to_contain_text("待核实部位　缝线和面料、纽扣和拉链")
+    for width in (1400, 390, 320):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert ticket.evaluate("el=>el.scrollWidth<=el.clientWidth")
+        assert page.locator("body").evaluate("el=>el.scrollWidth<=innerWidth")
+        if width != 320:
+            ticket.screenshot(path=out / f"defect-{width}.png")
+    page.click(".ticket [data-close]")
+    expect(ticket).to_have_count(0)
     send("没洗过，但穿了一天，拆封的能退吗", "商品状态待核实")
     assert not page.locator(".bubble").last.locator(".window").count()
     # Never modify the machine clipboard during browser verification.

@@ -1,11 +1,12 @@
 """A read-only handoff sheet, rebuilt from a manual answer for its original login."""
 
-from . import orders
+from . import defects, orders
 from . import store as db
 from .data import CATS, ORDERS, SHOPS
 from .govern import TOPICS
 
 INSTRUCTIONS = {
+    defects.REASON: "核对商品全景、异常部位近照和包装照片。质量原因未核实前，不认定责任或承诺运费。",
     orders.WRONG_GOODS: "比对原订单规格、商品标签和仓库出库明细。核实前不认定责任或承诺运费。",
     orders.DELIVERY_DISPUTE: "向承运方调取签收凭证，核对投递位置、代收人和柜机取件记录。核实前不承诺退款或赔付。",
     "商品状态待核实": "核对拆封、穿洗和吊牌状态，必要时索取商品照片。",
@@ -47,7 +48,7 @@ def build(key, user, login_scope):
             409,
         )
     reason = trace.get("reason", "")
-    topics = dict(TOPICS, tracking="订单进度", delivery_dispute="签收异常", wrong_goods="错发核查")
+    topics = dict(TOPICS, tracking="订单进度", delivery_dispute="签收异常", wrong_goods="错发核查", quality_check="质量核查")
     subject = "、".join(topics[t] for t in trace["topics"] if t in topics)
     ids = trace.get("verified", [])
     instructions = INSTRUCTIONS.get(
@@ -68,6 +69,10 @@ def build(key, user, login_scope):
         )
     else:
         lines.append("请补充订单号，再确认日期和规格。")
+    if reason == defects.REASON:
+        labels = defects.checks(trace["question"])
+        db.require(oid and labels and defects.compatible(labels, facts["cat"]), "请重新核对商品", 409)
+        lines.append("待核实部位　" + "、".join(labels))
     if reason == orders.WRONG_GOODS:
         report = orders.fulfillment_report(trace["question"], facts["size"])
         db.require(oid and report and not report["conflict"], "请重新核对实收情况", 409)

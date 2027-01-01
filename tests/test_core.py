@@ -3056,3 +3056,46 @@ def test_followup_masks_current_input_without_overwriting_stored_data(client):
     assert result["masked_input"] == "电话※，拆封能退吗"
     answer = ask(client, "A101", "")
     assert "masked_input" not in answer and "13800000000" not in str(answer)
+
+
+@pytest.mark.parametrize("order,q,label", [
+    ("A104", "刚拆开衬衫就开线了，能退吗", "缝线和面料"),
+    ("A101", "没洗过但袖口有个破洞，退货运费谁出", "缝线和面料"),
+    ("A101", "扣子掉了，可以换货吗", "纽扣和拉链"),
+    ("A101", "物流进度，拉链拉不上", "纽扣和拉链"),
+    ("A102", "洁面乳拆封发现漏液，可以退吗", "容器和密封"),
+    ("A102", "瓶身裂了，退货运费谁出", "容器和密封"),
+    ("A102", "没开封就漏出来了，能退吗", "容器和密封"),
+    ("A101", "没开线，但是纽扣少了一颗，能退吗", "纽扣和拉链"),
+    ("A101", "有瑕疵，能退吗", "商品外观"),
+])
+def test_defect_review(client, order, q, label):
+    r = ask(client, q + "，电话13800000000", order)
+    assert r["route"] == "人工" and r["reason"] == "商品质量待核查"
+    assert not r["refs"] and not r.get("return_window") and not r.get("next_query")
+    text = client.get("/api/handoff/" + r["id"]).raise_for_status().json()["text"]
+    assert "待核实部位　" + label in text and "13800000000" not in text
+    assert "未核实" in text and "承诺运费" in text
+
+
+@pytest.mark.parametrize("q", [
+    "没有开线，未拆封能退吗", "扣子没掉，未拆封能退吗", "没发现瑕疵，未拆封能退吗",
+    "未拆封能退吗", "只是担心会开线，未拆封能退吗",
+])
+def test_defect_controls(client, q):
+    assert ask(client, q)["route"] in ("RAG", "缓存")
+
+
+def test_defect_scope(client, monkeypatch):
+    q = "衬衫开线了，能退吗"
+    assert ask(client, q, "")["route"] == "追问"
+    r = ask(client, "订单号：Ａ１０１", "")
+    assert r["reason"] == "商品质量待核查"
+    assert ask(client, "A103", "")["reason"] != r["reason"]
+    assert ask(client, q, "A102")["route"] == "追问"
+    assert ask(client, "A101 和 A103 " + q, "")["route"] == "追问"
+    assert ask(client, "A103", "")["reason"] != r["reason"]
+    monkeypatch.setitem(engine.ORDERS["A101"], "size", "小号")
+    assert client.get("/api/handoff/" + r["id"]).status_code == 409
+    login(client, "one")
+    assert client.post("/api/ask", json={"q": "B201 " + q}).status_code == 403

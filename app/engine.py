@@ -6,7 +6,7 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import citations, orders, search
+from . import citations, defects, orders, search
 from . import store as db
 from .coverage import return_window
 from .data import ORDERS, TODAY
@@ -449,10 +449,13 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         )
     dispute = orders.disputed_delivery(q)
     report = None if dispute else orders.fulfillment_report(q, o["size"])
+    checks = defects.checks(q)
     if dispute:
         wants = ["delivery_dispute"]
     elif report:
         wants = ["wrong_goods"]
+    elif checks:
+        wants = ["quality_check"]
     else:
         wants = topics(q)
     targets = EXCHANGE_TARGET.findall(q) if "replace" in wants else []
@@ -472,7 +475,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         orders.progress_by_order(q, typed) if multiple and not invalid_reference else {}
     )
     shared = ""
-    if multiple and not (dispute or report) and not plan and not orders.separate_requests(q):
+    if multiple and not (dispute or report or checks) and not plan and not orders.separate_requests(q):
         shared = multi_order_intent(q, wants)
 
     def done(route, msg, refs=None, why="", key=None, *, choices=(), pending=""):
@@ -532,7 +535,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             related = orders.related_lookup(route, q, refs)
             if related:
                 r["related"] = related
-        if (invalid_reference or ((dispute or report) and oid)) and not replaying:
+        if (invalid_reference or ((dispute or report or checks) and oid)) and not replaying:
             db.cache.set(sess, {})
         elif not replaying:
             context_q = shared if multiple else orders.without_orders(q)
@@ -624,6 +627,16 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             "人工",
             "关于您反馈的签收异常，请转交专员核查投递凭证和代收情况。",
             why=orders.DELIVERY_DISPUTE,
+        )
+    if checks:
+        if not oid:
+            return done("追问", "请提供需要核查商品质量的订单号。")
+        if not defects.compatible(checks, o["cat"]):
+            return done("追问", "反馈的部位和商品类目不一致，请核对订单号和商品。")
+        return done(
+            "人工",
+            "请保留商品、包装和异常部位的照片，交由专员核查质量情况和运费责任。",
+            why=defects.REASON,
         )
     if (
         not wants
