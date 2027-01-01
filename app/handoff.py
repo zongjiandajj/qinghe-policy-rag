@@ -6,6 +6,7 @@ from .data import CATS, ORDERS, SHOPS
 from .govern import TOPICS
 
 INSTRUCTIONS = {
+    orders.WRONG_GOODS: "比对原订单规格、商品标签和仓库出库明细。核实前不认定责任或承诺运费。",
     orders.DELIVERY_DISPUTE: "向承运方调取签收凭证，核对投递位置、代收人和柜机取件记录。核实前不承诺退款或赔付。",
     "商品状态待核实": "核对拆封、穿洗和吊牌状态，必要时索取商品照片。",
     "模拟订单系统未查到进度": "向订单系统核实处理记录和更新时间，不推断进度。",
@@ -46,7 +47,7 @@ def build(key, user, login_scope):
             409,
         )
     reason = trace.get("reason", "")
-    topics = dict(TOPICS, tracking="订单进度", delivery_dispute="签收异常")
+    topics = dict(TOPICS, tracking="订单进度", delivery_dispute="签收异常", wrong_goods="错发核查")
     subject = "、".join(topics[t] for t in trace["topics"] if t in topics)
     ids = trace.get("verified", [])
     instructions = INSTRUCTIONS.get(
@@ -67,6 +68,13 @@ def build(key, user, login_scope):
         )
     else:
         lines.append("请补充订单号，再确认日期和规格。")
+    if reason == orders.WRONG_GOODS:
+        report = orders.fulfillment_report(trace["question"], facts["size"])
+        db.require(oid and report and not report["conflict"], "请重新核对实收情况", 409)
+        if report["received"]:
+            lines.append("买家描述（未核实）　收到" + report["received"])
+        else:
+            lines.append("待补充　实收商品和标签规格")
     if reason == "商品状态待核实":
         from .engine import condition_checks
 

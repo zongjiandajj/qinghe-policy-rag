@@ -442,7 +442,13 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             (o["shop"], o["cat"]) == (a.shop, a.cat), "订单和店铺类目不匹配", 403
         )
     dispute = orders.disputed_delivery(q)
-    wants = ["delivery_dispute"] if dispute else topics(q)
+    report = None if dispute else orders.fulfillment_report(q, o["size"])
+    if dispute:
+        wants = ["delivery_dispute"]
+    elif report:
+        wants = ["wrong_goods"]
+    else:
+        wants = topics(q)
     targets = EXCHANGE_TARGET.findall(q) if "replace" in wants else []
     # Keep original SKU filters even when a different size is requested.
     sizes = SIZE.findall(EXCHANGE_TARGET.sub("", q) if targets else q)
@@ -460,7 +466,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         orders.progress_by_order(q, typed) if multiple and not invalid_reference else {}
     )
     shared = ""
-    if multiple and not dispute and not plan and not orders.separate_requests(q):
+    if multiple and not (dispute or report) and not plan and not orders.separate_requests(q):
         shared = multi_order_intent(q, wants)
 
     def done(route, msg, refs=None, why="", key=None, *, choices=(), pending=""):
@@ -518,7 +524,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             related = orders.related_lookup(route, q, refs)
             if related:
                 r["related"] = related
-        if (invalid_reference or (dispute and oid)) and not replaying:
+        if (invalid_reference or ((dispute or report) and oid)) and not replaying:
             db.cache.set(sess, {})
         elif not replaying:
             context_q = shared if multiple else orders.without_orders(q)
@@ -593,6 +599,16 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         return done("追问", "请一次核对一笔订单，先提供一个订单号。", choices=choices)
     if re.search("另(?:一)?(?:个包裹|笔订单|单货)", q):
         return done("追问", "涉及不同订单，请分别提供订单号和对应问题。")
+    if report:
+        if not oid:
+            return done("追问", "请提供需要核查的订单号，以便比对订单规格和实收商品。")
+        if report["conflict"]:
+            return done("追问", "请核对订单号，分别确认原订单规格和实收规格。")
+        return done(
+            "人工",
+            "您反馈的实收情况需要核对。请保留商品标签和包装，转交专员核查出库明细。",
+            why=orders.WRONG_GOODS,
+        )
     if dispute:
         if not oid:
             return done("追问", "请提供需要核实签收情况的订单号。")

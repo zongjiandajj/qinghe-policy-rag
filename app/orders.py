@@ -234,3 +234,46 @@ def disputed_delivery(q):
         " ", q,
     )
     return bool(DELIVERED.search(q) and MISSING_PARCEL.search(q))
+
+
+WRONG_GOODS = "实收商品与订单待核对"
+ORDERED_SIZE = re.compile(r"(?:买|拍|订|下单)(?:了|的)?(?:是)?(大号|小号|标准装)")
+RECEIVED_SIZE = re.compile(
+    r"(?:收到|拿到|发来|寄来)(?:了|的)?(?:却|也)?(?:是)?(大号|小号|标准装)"
+    r"(?!会|的话|的通知)"
+)
+WRONG_ITEM = re.compile(
+    r"(?:发|寄|送)错了?(?:货|商品|尺码|款式|规格)"
+    r"|(?:货|商品|尺码|款式|规格)(?:给我)?(?:发|寄|送)错了?"
+)
+NOT_REPORTED = re.compile(
+    r"如果|假如|万一|要是|担心|害怕|假设|以防|千万别|会不会|不要|避免|能不能|不希望"
+    r"|(?:没(?:有)?|不是|并非|别|想|希望|未|不想|还没|不会|要求|可以)(?:给我|你们|商家|把)?(?:商品|货|尺码|规格)?$"
+)
+
+
+def fulfillment_report(q, size):
+    """Only literal observations may become a (still unverified) handoff fact."""
+    expected, received = set(), set()
+    reported = False
+    for part in CLAUSE.findall(without_orders(q)):
+        for pattern, group in (
+            (ORDERED_SIZE, expected),
+            (RECEIVED_SIZE, received),
+            (WRONG_ITEM, None),
+        ):
+            for match in pattern.finditer(part):
+                if NOT_REPORTED.search(part[:match.start()].rstrip()):
+                    continue
+                if group is None:
+                    reported = True
+                else:
+                    group.add(match[1])
+    if not reported and not (
+        received and (not size or received != {size} or expected - {size})
+    ):
+        return None
+    return dict(
+        conflict=bool(size and expected - {size}) or len(received) > 1,
+        received=next(iter(received)) if len(received) == 1 else "",
+    )

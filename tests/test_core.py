@@ -2777,3 +2777,70 @@ def test_disputed_delivery_cannot_reuse_another_order_or_login(client,monkeypatc
     assert client.get(url).status_code==404
     login(client,"one")
     assert client.post("/api/ask",json={"q":"B201 "+q}).status_code==403
+
+
+@pytest.mark.parametrize("q", [
+    "我买的大号，收到的却是小号，请问退货运费谁出？",
+    "下单大号，实际收到小号，能换货吗",
+    "退款进度，尺码发错了，电话13800000000",
+    "发错货了，怎么换？",
+    "物流进度，发来的是小号",
+    "寄错了商品，可以退吗？",
+    "我收到的是小号，怎么退货？",
+])
+def test_wrong_goods_preempts_policy_and_tracking(client, q, monkeypatch):
+    monkeypatch.setattr(db, "snapshot", lambda *a: pytest.fail("no policy lookup"))
+    r = ask(client, q)
+    assert r["reason"] == "实收商品与订单待核对" and r["route"] == "人工"
+    assert not r["refs"] and not r.get("related") and not r.get("return_window")
+    assert r["trace"]["filters"]["size"] == "大号"
+    sheet = client.get("/api/handoff/" + r["id"]).raise_for_status().json()
+    assert "云棉衬衫 · 大号" in sheet["text"]
+    assert "出库明细" in sheet["text"] and "13800000000" not in sheet["text"]
+    if "小号" in q:
+        assert "买家描述（未核实）　收到小号" in sheet["text"]
+
+
+@pytest.mark.parametrize("q", [
+    "买的大号，收到的也是大号，想换小号",
+    "我买错了尺码，怎么换货？",
+    "不是发错货，我只是想换货",
+    "没有发错货，大号换小号可以吗",
+    "你们别发错货了，发货要几天？",
+    "如果发错货退货运费谁出？",
+    "担心尺码发错了，怎么改地址？",
+    "收到小号会怎么样？",
+    "发错了地址，怎么处理？",
+    "买的大号，想收到小号",
+    "没收到小号，物流到哪了",
+    "退款没收到，什么时候发货",
+])
+def test_not_a_wrong_sku_report(client, q):
+    assert ask(client, q)["reason"] != "实收商品与订单待核对"
+
+
+def test_wrong_sku_scope_and_order_change(client, monkeypatch):
+    q = "买的是大号，收到的是小号，能换货吗"
+    assert ask(client, q, "")["route"] == "追问"
+    r = ask(client, "订单号：Ａ１０１", "")
+    assert r["reason"] == "实收商品与订单待核对"
+    url = "/api/handoff/" + r["id"]
+    assert ask(client, "A103", "")["reason"] != r["reason"]
+    assert "订单规格" in ask(client, q, "A103")["text"]
+    assert ask(client, "A101 和 A103 " + q, "")["route"] == "追问"
+    assert ask(client, "A10 " + q)["route"] == "追问"
+    monkeypatch.setitem(engine.ORDERS["A101"], "size", "小号")
+    assert client.get(url).status_code == 409
+    login(client, "one")
+    assert client.post("/api/ask", json={"q": "B201 " + q}).status_code == 403
+
+
+def test_reported_size_is_not_the_exchange_target(client):
+    r = ask(client, "收到的是大号，想换小号")
+    assert r["reason"] != "实收商品与订单待核对"
+    r = ask(client, "收到大号，退货运费谁付？", "A103")
+    assert r["reason"] == "实收商品与订单待核对"
+    text = client.get("/api/handoff/" + r["id"]).raise_for_status().json()["text"]
+    assert "云棉衬衫 · 小号" in text and "收到大号" in text
+    login(client)
+    assert client.get("/api/handoff/" + r["id"]).status_code == 404
