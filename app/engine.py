@@ -441,7 +441,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         db.require(
             (o["shop"], o["cat"]) == (a.shop, a.cat), "订单和店铺类目不匹配", 403
         )
-    wants = topics(q)
+    dispute = orders.disputed_delivery(q)
+    wants = ["delivery_dispute"] if dispute else topics(q)
     targets = EXCHANGE_TARGET.findall(q) if "replace" in wants else []
     # Keep original SKU filters even when a different size is requested.
     sizes = SIZE.findall(EXCHANGE_TARGET.sub("", q) if targets else q)
@@ -459,7 +460,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         orders.progress_by_order(q, typed) if multiple and not invalid_reference else {}
     )
     shared = ""
-    if multiple and not plan and not orders.separate_requests(q):
+    if multiple and not dispute and not plan and not orders.separate_requests(q):
         shared = multi_order_intent(q, wants)
 
     def done(route, msg, refs=None, why="", key=None, *, choices=(), pending=""):
@@ -517,7 +518,7 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             related = orders.related_lookup(route, q, refs)
             if related:
                 r["related"] = related
-        if invalid_reference and not replaying:
+        if (invalid_reference or (dispute and oid)) and not replaying:
             db.cache.set(sess, {})
         elif not replaying:
             context_q = shared if multiple else orders.without_orders(q)
@@ -557,6 +558,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             audit["citation_policies"] = citations.stamp(relevant)
         if route == "人工" and not replaying:
             audit["handoff_scope"] = db.digest([login_scope, t["id"]])
+            if why == orders.DELIVERY_DISPUTE:
+                audit["delivery_snapshot"] = db.digest([oid, o.get("shipping")])
             if "snapshot" in t:
                 audit["handoff_policies"] = db.digest(relevant)
         with db.engine.begin() as c:
@@ -590,6 +593,14 @@ def ask(u, a, *, login_scope="offline", replaying=False):
         return done("追问", "请一次核对一笔订单，先提供一个订单号。", choices=choices)
     if re.search("另(?:一)?(?:个包裹|笔订单|单货)", q):
         return done("追问", "涉及不同订单，请分别提供订单号和对应问题。")
+    if dispute:
+        if not oid:
+            return done("追问", "请提供需要核实签收情况的订单号。")
+        return done(
+            "人工",
+            "关于您反馈的签收异常，请转交专员核查投递凭证和代收情况。",
+            why=orders.DELIVERY_DISPUTE,
+        )
     if (
         not wants
         or SPECIAL_CASE.search(q)

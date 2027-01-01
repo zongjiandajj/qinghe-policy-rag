@@ -212,3 +212,25 @@ def separate_requests(question):
     return any(tracking_fields(part) for part in between) or (
         bool(tracking_fields(question)) and any(between)
     )
+
+
+DELIVERY_DISPUTE = "签收与实收情况待核实"
+DELIVERED = re.compile(
+    r"(?:显示|记录为|提示|标记为)(?:已经?|成功)?(?:签收|送达|投递)"
+    r"|已(?:经)?(?:签收|送达|投递)|签收了"
+)
+MISSING_PARCEL = re.compile(
+    r"(?:本人|我)(?:并)?(?:未|没有|没)签收"
+    r"|(?:没(?:有)?|未)(?:收到|拿到|取到)(?:货物?|快递|商品|包裹|东西|件|(?=$|[，,。!！；;？?\n]|怎么|能否|为什么))"
+)
+
+
+def disputed_delivery(q):
+    """Require both a reported delivery scan and a conflicting receipt claim."""
+    q = re.sub(r"[ \t]+", "", q)
+    # In “退款还没收到” the omitted object is money, not the parcel.
+    q = re.sub(
+        r"(?:优惠券|退款|发票|赠品|取件码|短信|款项|钱)(?:还|一直|至今)?(?:未|没(?:有)?)收到",
+        " ", q,
+    )
+    return bool(DELIVERED.search(q) and MISSING_PARCEL.search(q))

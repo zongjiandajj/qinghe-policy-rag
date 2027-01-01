@@ -6,6 +6,7 @@ from .data import CATS, ORDERS, SHOPS
 from .govern import TOPICS
 
 INSTRUCTIONS = {
+    orders.DELIVERY_DISPUTE: "向承运方调取签收凭证，核对投递位置、代收人和柜机取件记录。核实前不承诺退款或赔付。",
     "商品状态待核实": "核对拆封、穿洗和吊牌状态，必要时索取商品照片。",
     "模拟订单系统未查到进度": "向订单系统核实处理记录和更新时间，不推断进度。",
     "有效政策冲突": "请运营确认适用版本及例外条件，暂缓作出承诺。",
@@ -45,7 +46,7 @@ def build(key, user, login_scope):
             409,
         )
     reason = trace.get("reason", "")
-    topics = dict(TOPICS, tracking="订单进度")
+    topics = dict(TOPICS, tracking="订单进度", delivery_dispute="签收异常")
     subject = "、".join(topics[t] for t in trace["topics"] if t in topics)
     ids = trace.get("verified", [])
     instructions = INSTRUCTIONS.get(
@@ -84,6 +85,14 @@ def build(key, user, login_scope):
     # Never reissue an old reference after a withdrawal or a change in eligibility.
     current = db.identity(user["id"])
     db.require(db.allowed(current, filters), "交接记录不可用", 404)
+    if reason == orders.DELIVERY_DISPUTE:
+        status = orders.resolve(current, oid).get("shipping")
+        db.require(
+            record.get("delivery_snapshot") == db.digest([oid, status]),
+            "物流记录已更新，请重新核实签收情况",
+            409,
+        )
+        lines.insert(3, "优先核实　签收凭证、投递位置和代收情况")
     if reason == "模拟订单系统未查到进度":
         # A handoff is valid only while the selected status is still absent.
         # Reuse the read-only adapter without replaying a conversation.

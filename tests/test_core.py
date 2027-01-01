@@ -2730,3 +2730,50 @@ def test_pending_status_never_consumes_a_different_request(client, continuation)
     result=ask(client,continuation,"")
     assert result.get("next_query")!="拆封了还能退吗"
     assert "拆封" not in ask(client,"另一项呢","")["text"]
+
+
+@pytest.mark.parametrize("text", [
+    "物流进度，快递显示签收了但我没收到。",
+    "订单编号 A101 的物流状态，已经签收，我还没有拿到包裹",
+    "我没收到货，为什么显示已签收？",
+    "快递到哪了？已投递但本人未收到快递，帮我退款",
+    "显示已签收，可是没收到，能申请赔付吗",
+    "包裹显示已送达，实际没有收到货，电话13800000000",
+    "本人未签收，物流却显示签收",
+])
+def test_disputed_delivery_never_replies_with_status_only(client, text,monkeypatch):
+    monkeypatch.setattr(db,"snapshot",lambda *a:pytest.fail("no policy lookup"))
+    answer=ask(client,text)
+    assert answer["route"]=="人工" and answer["reason"]=="签收与实收情况待核实"
+    assert answer["order"]=="A101" and not answer["refs"] and not answer.get("related")
+    assert "投递凭证" in answer["text"] and not any(answer["trace"]["calls"].values())
+    ticket=client.get("/api/handoff/"+answer["id"]).raise_for_status().json()
+    assert "投递位置" in ticket["text"] and "签收凭证" in ticket["text"]
+    assert "13800000000" not in ticket["text"] and not ticket["policies"]
+
+
+@pytest.mark.parametrize("text", [
+    "签收后退款还没收到", "快递已签收，没收到发票", "显示签收但没收到退款短信",
+    "签收了，没收到赠品", "没收到优惠券，商品已签收", "已签收但没收到取件码",
+    "物流进度，包裹还没签收", "收到货了但物流没有签收记录",
+    "显示签收后几天没收到退款能申请售后吗",
+])
+def test_disputed_delivery_excludes_unrelated_receipts(client,text):
+    assert ask(client,text)["reason"]!="签收与实收情况待核实"
+
+
+def test_disputed_delivery_cannot_reuse_another_order_or_login(client,monkeypatch):
+    q="物流显示已签收，我却没收到货"
+    assert ask(client,q,"")["route"]=="追问"
+    selected=ask(client,"订单号：Ａ１０１","")
+    url="/api/handoff/"+selected["id"]
+    assert "投递位置" in client.get(url).raise_for_status().json()["text"]
+    assert ask(client,"A103","")["reason"]!="签收与实收情况待核实"
+    assert not ask(client,"A101 和 A103 "+q,"").get("choices")
+    assert ask(client,"A10 "+q)["route"]=="追问"
+    monkeypatch.setitem(engine.ORDERS["A101"],"shipping","重新派送")
+    assert client.get(url).status_code==409
+    login(client)
+    assert client.get(url).status_code==404
+    login(client,"one")
+    assert client.post("/api/ask",json={"q":"B201 "+q}).status_code==403

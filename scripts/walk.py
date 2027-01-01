@@ -259,6 +259,19 @@ with sync_playwright() as pw:
     page.click("#pair-close")
     expect(page.locator("#pair-result")).to_be_empty()
     page.select_option("#order", "A101")
+    send("物流进度，显示已签收，但我没收到货，电话13800000000", "投递凭证")
+    page.locator("[data-handoff]").last.click()
+    ticket = page.locator(".ticket")
+    expect(ticket.locator("pre")).to_contain_text("签收凭证、投递位置")
+    expect(ticket.locator("pre")).not_to_contain_text("13800000000")
+    for width in (1400,390,320):
+        page.set_viewport_size({"width":width,"height":900})
+        assert ticket.evaluate("el=>el.scrollWidth<=el.clientWidth")
+        assert page.locator("body").evaluate("el=>el.scrollWidth<=innerWidth")
+        if width!=320:
+            ticket.screenshot(path=out / f"dispute-{width}.png")
+    page.click(".ticket [data-close]")
+    expect(ticket).to_have_count(0)
     send("没洗过，但穿了一天，拆封的能退吗", "商品状态待核实")
     assert not page.locator(".bubble").last.locator(".window").count()
     # Never modify the machine clipboard during browser verification.
