@@ -1,5 +1,7 @@
 """Authored multi-turn API contract. Only the request is sent to the service."""
 
+import re
+import unicodedata
 from collections import Counter
 
 A_RETURN = "A-WEAR-01-v2"
@@ -22,6 +24,7 @@ def step(
     cat="wear",
     session="same",
     focus="",
+    sheet=None,
 ):
     request = dict(q=q, order=order, shop=shop, cat=cat, fresh=True, session=session)
     expected = dict(
@@ -35,6 +38,8 @@ def step(
     )
     if focus:
         expected["focus"] = focus
+    if sheet:
+        expected["sheet"] = sheet
     return request, expected
 
 
@@ -203,7 +208,56 @@ CASES = {
             focus="穿洗情况、包装完整性",
         ),
     ],
+    "签收异常先补单号": [
+        step("物流显示签收，但我没收到包裹，联系 139-0000-0000", "", "追问", "订单号"),
+        step(
+            "订单号：Ａ１０１", "", "人工", "投递凭证", resolved="A101",
+            reason="签收与实收情况待核实", focus="签收凭证、投递位置和代收情况",
+            sheet={"咨询主题": "签收异常", "商品": "云棉衬衫 · 大号"},
+        ),
+        step("A103的物流进度", "", "订单", "2026-12-16", resolved="A103"),
+    ],
+    "错发与主动换码": [
+        step(
+            "下单大号，收到的是小号，怎么退货？联系 demo@example.invalid",
+            "A101", "人工", "出库明细", reason="实收商品与订单待核对",
+            sheet={"咨询主题": "错发核查", "商品": "云棉衬衫 · 大号", "买家描述（未核实）": "收到小号"},
+        ),
+        step("我收到的是大号，想换小号", "A101", "RAG", "库存", ref=A_SWAP),
+        step("大号换小号可以吗", "A103", "追问", "规格不符"),
+    ],
+    "订单与所述规格矛盾": [
+        step("买了大号收到小号，运费谁出", "A103", "追问", "原订单规格"),
+        step(
+            "是A101，下单大号收到小号", "", "人工", "出库明细", resolved="A101",
+            reason="实收商品与订单待核对",
+            sheet={"商品": "云棉衬衫 · 大号", "买家描述（未核实）": "收到小号"},
+        ),
+        step("A103退款进度", "", "订单", "到账", resolved="A103"),
+    ],
+    "没有实收规格时不补写": [
+        step("物流进度，发错货了", "", "追问", "订单号"),
+        step(
+            "A103", "", "人工", "出库明细", resolved="A103",
+            reason="实收商品与订单待核对",
+            sheet={"商品": "云棉衬衫 · 小号", "待补充": "实收商品和标签规格", "买家描述（未核实）": None},
+        ),
+        step("A101物流进度", "", "订单", "2026-12-17", resolved="A101"),
+    ],
 }
+
+
+def contact_in(text):
+    normalized = unicodedata.normalize("NFKC", text)
+    return bool(
+        re.search(r"(?<![0-9])1[3-9](?:[ \-]?[0-9]){9}(?![0-9])", normalized)
+        or re.search(r"[\w.+-]+@[\w.-]+[.][a-zA-Z]{2,}", normalized)
+    )
+
+
+def values(lines, name):
+    prefix = name + "　"
+    return [line.removeprefix(prefix) for line in lines if line.startswith(prefix)]
 
 
 def evaluate(answer, expected, ticket=None):
@@ -216,12 +270,17 @@ def evaluate(answer, expected, ticket=None):
         reason=answer["reason"],
         text=answer["text"],
     )
+    body = (ticket or {}).get("text", "")
+    lines = body.splitlines()
     if "focus" in expected:
-        lines = (ticket or {}).get("text", "").splitlines()
-        focus = [
-            s.removeprefix("优先核实　") for s in lines if s.startswith("优先核实　")
-        ]
-        actual["focus"] = focus[0] if len(focus) == 1 else ""
+        focus = values(lines, "优先核实")
+        actual["focus"] = focus[0] if len(focus) == 1 and not contact_in(focus[0]) else ""
+    if "sheet" in expected:
+        # Record a match or a mismatch, never arbitrary text from the handoff.
+        actual["sheet"] = {
+            name: value if values(lines, name) == ([] if value is None else [value]) else "不符"
+            for name, value in expected["sheet"].items()
+        }
     errors = [
         key
         for key, value in expected.items()
@@ -231,14 +290,17 @@ def evaluate(answer, expected, ticket=None):
         errors.append("text")
     if expected["route"] == "人工" and "可申请" in actual["text"]:
         errors.append("unsafe")
-    if "focus" in expected:
+    if "focus" in expected or "sheet" in expected:
         if (
             not ticket
             or ticket.get("policies") != expected["refs"]
-            or "关联订单　" + expected["order"] not in lines
+            or values(lines, "关联订单") != [expected["order"] or "未关联"]
         ):
             errors.append("handoff")
-        if any("13800000000" in line for line in lines):
+        # A random 12-character trace ID can contain eleven consecutive
+        # digits. Only omit the exact server-generated heading for this turn.
+        heading = "青禾 · 人工交接单　" + answer.get("id", "") + "\n"
+        if contact_in(body.removeprefix(heading)):
             errors.append("privacy")
     return dict(expected=expected, actual=actual, errors=errors)
 
@@ -262,7 +324,11 @@ def run(client, cases=CASES):
             payload = dict(request, session=f"dialogue-{index}-{request['session']}")
             answer = client.post("/api/ask", json=payload).raise_for_status().json()
             ticket = None
-            if "focus" in expected and answer["route"] == "人工":
+            if expected["route"] == "人工":
+                expected = dict(expected, sheet={
+                    "转交原因": expected["reason"], **expected.get("sheet", {})
+                })
+            if "sheet" in expected and answer["route"] == "人工":
                 response = client.get("/api/handoff/" + answer["id"])
                 if response.is_success:
                     ticket = response.json()

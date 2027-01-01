@@ -1,10 +1,10 @@
 {
   "scope": "已知合成多轮回归 · FastAPI / SQLite / 内存上下文 / BM25 / 离线提取",
   "summary": {
-    "dialogues": 11,
-    "passed": 11,
-    "turns": 33,
-    "turns_passed": 33,
+    "dialogues": 15,
+    "passed": 15,
+    "turns": 45,
+    "turns_passed": 45,
     "errors": {}
   },
   "rows": [
@@ -197,7 +197,10 @@
         "choices": [],
         "next_query": "物流进度",
         "reason": "模拟订单系统未查到进度",
-        "contains": "专员"
+        "contains": "专员",
+        "sheet": {
+          "转交原因": "模拟订单系统未查到进度"
+        }
       },
       "actual": {
         "order": "A102",
@@ -206,7 +209,10 @@
         "choices": [],
         "next_query": "物流进度",
         "reason": "模拟订单系统未查到进度",
-        "text": "暂时无法确认，请转交专员核实。"
+        "text": "暂时无法确认，请转交专员核实。",
+        "sheet": {
+          "转交原因": "模拟订单系统未查到进度"
+        }
       },
       "errors": []
     },
@@ -514,7 +520,10 @@
         "choices": [],
         "next_query": "",
         "reason": "商品状态待核实",
-        "contains": "专员"
+        "contains": "专员",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "actual": {
         "order": "A101",
@@ -525,7 +534,10 @@
         "choices": [],
         "next_query": "",
         "reason": "商品状态待核实",
-        "text": "暂时无法确认，请转交专员核实。"
+        "text": "暂时无法确认，请转交专员核实。",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "errors": []
     },
@@ -578,7 +590,10 @@
         "choices": [],
         "next_query": "",
         "reason": "需要核实诉求或人工处理",
-        "contains": "专员"
+        "contains": "专员",
+        "sheet": {
+          "转交原因": "需要核实诉求或人工处理"
+        }
       },
       "actual": {
         "order": "",
@@ -587,7 +602,10 @@
         "choices": [],
         "next_query": "",
         "reason": "需要核实诉求或人工处理",
-        "text": "暂时无法确认，请转交专员核实。"
+        "text": "暂时无法确认，请转交专员核实。",
+        "sheet": {
+          "转交原因": "需要核实诉求或人工处理"
+        }
       },
       "errors": []
     },
@@ -646,7 +664,10 @@
         "choices": [],
         "next_query": "",
         "reason": "商品状态待核实",
-        "contains": "专员"
+        "contains": "专员",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "actual": {
         "order": "A101",
@@ -657,7 +678,10 @@
         "choices": [],
         "next_query": "",
         "reason": "商品状态待核实",
-        "text": "暂时无法确认，请转交专员核实。"
+        "text": "暂时无法确认，请转交专员核实。",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "errors": []
     },
@@ -859,7 +883,10 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "contains": "专员",
-        "focus": "吊牌状态"
+        "focus": "吊牌状态",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "actual": {
         "order": "A101",
@@ -871,7 +898,10 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "text": "暂时无法确认，请转交专员核实。",
-        "focus": "吊牌状态"
+        "focus": "吊牌状态",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "errors": []
     },
@@ -896,7 +926,10 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "contains": "专员",
-        "focus": "吊牌状态"
+        "focus": "吊牌状态",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "actual": {
         "order": "A101",
@@ -908,7 +941,10 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "text": "暂时无法确认，请转交专员核实。",
-        "focus": "吊牌状态"
+        "focus": "吊牌状态",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "errors": []
     },
@@ -1005,7 +1041,10 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "contains": "专员",
-        "focus": "商品使用情况"
+        "focus": "商品使用情况",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "actual": {
         "order": "A101",
@@ -1017,7 +1056,10 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "text": "暂时无法确认，请转交专员核实。",
-        "focus": "商品使用情况"
+        "focus": "商品使用情况",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "errors": []
     },
@@ -1042,7 +1084,10 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "contains": "专员",
-        "focus": "商品使用情况"
+        "focus": "商品使用情况",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "actual": {
         "order": "A101",
@@ -1054,7 +1099,10 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "text": "暂时无法确认，请转交专员核实。",
-        "focus": "商品使用情况"
+        "focus": "商品使用情况",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "errors": []
     },
@@ -1114,7 +1162,10 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "contains": "专员",
-        "focus": "穿洗情况"
+        "focus": "穿洗情况",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "actual": {
         "order": "A101",
@@ -1126,7 +1177,10 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "text": "暂时无法确认，请转交专员核实。",
-        "focus": "穿洗情况"
+        "focus": "穿洗情况",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "errors": []
     },
@@ -1151,7 +1205,10 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "contains": "专员",
-        "focus": "穿洗情况、包装完整性"
+        "focus": "穿洗情况、包装完整性",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
       },
       "actual": {
         "order": "A101",
@@ -1163,7 +1220,432 @@
         "next_query": "",
         "reason": "商品状态待核实",
         "text": "暂时无法确认，请转交专员核实。",
-        "focus": "穿洗情况、包装完整性"
+        "focus": "穿洗情况、包装完整性",
+        "sheet": {
+          "转交原因": "商品状态待核实"
+        }
+      },
+      "errors": []
+    },
+    {
+      "case": "签收异常先补单号",
+      "turn": 1,
+      "request": {
+        "q": "物流显示签收，但我没收到包裹，联系 139-0000-0000",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-11-same"
+      },
+      "expected": {
+        "order": "",
+        "route": "追问",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "订单号"
+      },
+      "actual": {
+        "order": "",
+        "route": "追问",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "请提供需要核实签收情况的订单号。"
+      },
+      "errors": []
+    },
+    {
+      "case": "签收异常先补单号",
+      "turn": 2,
+      "request": {
+        "q": "订单号：Ａ１０１",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-11-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "签收与实收情况待核实",
+        "contains": "投递凭证",
+        "focus": "签收凭证、投递位置和代收情况",
+        "sheet": {
+          "转交原因": "签收与实收情况待核实",
+          "咨询主题": "签收异常",
+          "商品": "云棉衬衫 · 大号"
+        }
+      },
+      "actual": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "签收与实收情况待核实",
+        "text": "关于您反馈的签收异常，请转交专员核查投递凭证和代收情况。",
+        "focus": "签收凭证、投递位置和代收情况",
+        "sheet": {
+          "转交原因": "签收与实收情况待核实",
+          "咨询主题": "签收异常",
+          "商品": "云棉衬衫 · 大号"
+        }
+      },
+      "errors": []
+    },
+    {
+      "case": "签收异常先补单号",
+      "turn": 3,
+      "request": {
+        "q": "A103的物流进度",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-11-same"
+      },
+      "expected": {
+        "order": "A103",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "2026-12-16"
+      },
+      "actual": {
+        "order": "A103",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 · 2026-12-16"
+      },
+      "errors": []
+    },
+    {
+      "case": "错发与主动换码",
+      "turn": 1,
+      "request": {
+        "q": "下单大号，收到的是小号，怎么退货？联系 demo@example.invalid",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-12-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "实收商品与订单待核对",
+        "contains": "出库明细",
+        "sheet": {
+          "转交原因": "实收商品与订单待核对",
+          "咨询主题": "错发核查",
+          "商品": "云棉衬衫 · 大号",
+          "买家描述（未核实）": "收到小号"
+        }
+      },
+      "actual": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "实收商品与订单待核对",
+        "text": "您反馈的实收情况需要核对。请保留商品标签和包装，转交专员核查出库明细。",
+        "sheet": {
+          "转交原因": "实收商品与订单待核对",
+          "咨询主题": "错发核查",
+          "商品": "云棉衬衫 · 大号",
+          "买家描述（未核实）": "收到小号"
+        }
+      },
+      "errors": []
+    },
+    {
+      "case": "错发与主动换码",
+      "turn": 2,
+      "request": {
+        "q": "我收到的是大号，想换小号",
+        "order": "A101",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-12-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "库存"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "RAG",
+        "refs": [
+          "A-WEAR-06-v1"
+        ],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "尺码或规格不合适，未使用且包装完整的商品可申请同款换货。仅限库存充足时。"
+      },
+      "errors": []
+    },
+    {
+      "case": "错发与主动换码",
+      "turn": 3,
+      "request": {
+        "q": "大号换小号可以吗",
+        "order": "A103",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-12-same"
+      },
+      "expected": {
+        "order": "A103",
+        "route": "追问",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "规格不符"
+      },
+      "actual": {
+        "order": "A103",
+        "route": "追问",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "当前订单规格不符，请选择对应规格的订单。"
+      },
+      "errors": []
+    },
+    {
+      "case": "订单与所述规格矛盾",
+      "turn": 1,
+      "request": {
+        "q": "买了大号收到小号，运费谁出",
+        "order": "A103",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-13-same"
+      },
+      "expected": {
+        "order": "A103",
+        "route": "追问",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "原订单规格"
+      },
+      "actual": {
+        "order": "A103",
+        "route": "追问",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "请核对订单号，分别确认原订单规格和实收规格。"
+      },
+      "errors": []
+    },
+    {
+      "case": "订单与所述规格矛盾",
+      "turn": 2,
+      "request": {
+        "q": "是A101，下单大号收到小号",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-13-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "实收商品与订单待核对",
+        "contains": "出库明细",
+        "sheet": {
+          "转交原因": "实收商品与订单待核对",
+          "商品": "云棉衬衫 · 大号",
+          "买家描述（未核实）": "收到小号"
+        }
+      },
+      "actual": {
+        "order": "A101",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "实收商品与订单待核对",
+        "text": "您反馈的实收情况需要核对。请保留商品标签和包装，转交专员核查出库明细。",
+        "sheet": {
+          "转交原因": "实收商品与订单待核对",
+          "商品": "云棉衬衫 · 大号",
+          "买家描述（未核实）": "收到小号"
+        }
+      },
+      "errors": []
+    },
+    {
+      "case": "订单与所述规格矛盾",
+      "turn": 3,
+      "request": {
+        "q": "A103退款进度",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-13-same"
+      },
+      "expected": {
+        "order": "A103",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "到账"
+      },
+      "actual": {
+        "order": "A103",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已于 12 月 19 日到账"
+      },
+      "errors": []
+    },
+    {
+      "case": "没有实收规格时不补写",
+      "turn": 1,
+      "request": {
+        "q": "物流进度，发错货了",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-14-same"
+      },
+      "expected": {
+        "order": "",
+        "route": "追问",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "订单号"
+      },
+      "actual": {
+        "order": "",
+        "route": "追问",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "请提供需要核查的订单号，以便比对订单规格和实收商品。"
+      },
+      "errors": []
+    },
+    {
+      "case": "没有实收规格时不补写",
+      "turn": 2,
+      "request": {
+        "q": "A103",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-14-same"
+      },
+      "expected": {
+        "order": "A103",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "实收商品与订单待核对",
+        "contains": "出库明细",
+        "sheet": {
+          "转交原因": "实收商品与订单待核对",
+          "商品": "云棉衬衫 · 小号",
+          "待补充": "实收商品和标签规格",
+          "买家描述（未核实）": null
+        }
+      },
+      "actual": {
+        "order": "A103",
+        "route": "人工",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "实收商品与订单待核对",
+        "text": "您反馈的实收情况需要核对。请保留商品标签和包装，转交专员核查出库明细。",
+        "sheet": {
+          "转交原因": "实收商品与订单待核对",
+          "商品": "云棉衬衫 · 小号",
+          "待补充": "实收商品和标签规格",
+          "买家描述（未核实）": null
+        }
+      },
+      "errors": []
+    },
+    {
+      "case": "没有实收规格时不补写",
+      "turn": 3,
+      "request": {
+        "q": "A101物流进度",
+        "order": "",
+        "shop": "A",
+        "cat": "wear",
+        "fresh": true,
+        "session": "dialogue-14-same"
+      },
+      "expected": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "contains": "2026-12-17"
+      },
+      "actual": {
+        "order": "A101",
+        "route": "订单",
+        "refs": [],
+        "choices": [],
+        "next_query": "",
+        "reason": "",
+        "text": "已签收 · 2026-12-17"
       },
       "errors": []
     }

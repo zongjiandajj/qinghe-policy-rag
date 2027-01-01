@@ -1645,8 +1645,10 @@ def test_dialogue_replay_matches_complete_archive(client):
 
     report = run(client)
     assert report["summary"] == dict(
-        dialogues=11, passed=11, turns=33, turns_passed=33, errors={}
+        dialogues=15, passed=15, turns=45, turns_passed=45, errors={}
     )
+    manual = [r for r in report["rows"] if r["expected"]["route"] == "人工"]
+    assert len(manual) == 14 and all("sheet" in r["actual"] for r in manual)
     assert report == json.loads(Path("docs/results/dialogues.json").read_text())
     assert client.headers["authorization"] not in json.dumps(report)
 
@@ -2844,3 +2846,45 @@ def test_reported_size_is_not_the_exchange_target(client):
     assert "云棉衬衫 · 小号" in text and "收到大号" in text
     login(client)
     assert client.get("/api/handoff/" + r["id"]).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "extra,error",
+    [
+        ("关联订单　A103", "handoff"),
+        ("关联订单　A101", "handoff"),
+        ("商品　云棉衬衫 · 大号", "sheet"),
+        ("买家描述（未核实）　收到小号", "sheet"),
+        ("买家联系　１３９００００００００", "privacy"),
+        ("电话　139 0000 0000", "privacy"),
+        ("电话　139-0000-0000", "privacy"),
+        ("联系我 demo+test@example.invalid", "privacy"),
+    ],
+)
+def test_dialogue_sheet_rejects_extra_claims_and_contacts(extra, error):
+    from scripts.dialogues import evaluate, step
+
+    _, expected = step(
+        "发错货了", "A101", "人工", "核实", reason="实收商品与订单待核对",
+        sheet={"商品": "云棉衬衫 · 大号", "买家描述（未核实）": None},
+    )
+    answer = dict(order="A101", route="人工", refs=[], text="核实", reason=expected["reason"])
+    body = "关联订单　A101\n商品　云棉衬衫 · 大号"
+    ticket = dict(text=body, policies=[])
+    assert not evaluate(answer, expected, ticket)["errors"]
+    ticket["text"] += "\n" + extra
+    record = evaluate(answer, expected, ticket)
+    assert record["errors"] == [error]
+    assert extra not in json.dumps(record, ensure_ascii=False)
+
+
+def test_contact_check_excludes_only_the_exact_ticket_header():
+    from scripts.dialogues import evaluate, step
+
+    _, expected = step("错发", "A101", "人工", "核实", sheet={"商品": "大号"})
+    answer = dict(id="a13900000000", order="A101", route="人工", refs=[], text="核实", reason="")
+    body = "青禾 · 人工交接单　a13900000000\n关联订单　A101\n商品　大号"
+    ticket = dict(text=body, policies=[])
+    assert not evaluate(answer, expected, ticket)["errors"]
+    ticket["text"] += "\n青禾 · 人工交接单　a13900000000"
+    assert evaluate(answer, expected, ticket)["errors"] == ["privacy"]
