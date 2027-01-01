@@ -3197,3 +3197,45 @@ def test_comparison_rechecks_order_after_both_searches(client,monkeypatch):
     monkeypatch.setattr(contrast,"rank_snapshot",changing)
     response=client.post("/api/compare",json=dict(q="这单拆封了还能退吗？",order="A101"))
     assert response.status_code == 409 and "candidates" not in response.text
+
+
+@pytest.mark.parametrize("contact,visible", [
+    ("微信号：12345678abcd", "微信号：※"),
+    ("微信号：139 0000 0000", "微信号：※"),
+    ("联系号：139 0000 0000", "联系号：※"),
+    ("微信：demo+1@example.invalid", "微信：※"),
+    ("微信：13900000000@example.invalid", "微信：※"),
+    ("电话（０１０）８８８００００１转１２３", "电话※"),
+    ("座机 021-80000001 分机 1234", "座机 ※"),
+    ("电话 0755 80000001-123", "电话 ※"),
+    ("座机：80000007", "座机：※"),
+    ("电话 139\u200b0000\u200b0000", "电话 ※"),
+    ("手机 139\u00a00000\u00a00000", "手机 ※"),
+    ("联系邮箱：a103@example.invalid", "联系邮箱：※"),
+])
+def test_contact_overlap_and_extension_do_not_leave_part_of_the_value(client,contact,visible):
+    from app.privacy import mask_contacts
+
+    question=f"{contact}，订单Ａ１０１的退款进度"
+    assert mask_contacts(question) == f"{visible}，订单Ａ１０１的退款进度"
+    assert mask_contacts(mask_contacts(question)) == mask_contacts(question)
+    result = ask(client,question,"")
+    assert result["order"]=="A101" and result["route"]=="订单"
+    assert result["masked_input"] == mask_contacts(question)
+    trace = result["trace"]["question"]
+    assert trace == f"{visible}，订单A101的退款进度"
+    replay = client.post("/api/replay/" + result["id"]).raise_for_status().json()
+    saved = json.dumps([replay,db.rows(db.audit),db.cache.local],ensure_ascii=False)
+    assert contact not in saved
+    for fragment in ("example.invalid","００００","８８８","分机","转１２３"):
+        assert fragment not in saved.replace(result["id"], "")
+
+
+@pytest.mark.parametrize("q", [
+    "订单A101上次是2026-12-17签收", "型号：80000001，订单Ｂ２０１",
+    "物流单号1234567890123456", "微信支付能原路退回吗", "运费8.00元，满100减10",
+    "A101 和 B201 先查退款", "订单号：Ａ１０１，尺码 ＸＬ",
+])
+def test_contact_filter_preserves_business_identifiers(q):
+    from app.privacy import mask_contacts
+    assert mask_contacts(q)==q
