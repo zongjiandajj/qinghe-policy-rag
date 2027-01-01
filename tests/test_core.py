@@ -2888,3 +2888,43 @@ def test_contact_check_excludes_only_the_exact_ticket_header():
     assert not evaluate(answer, expected, ticket)["errors"]
     ticket["text"] += "\n青禾 · 人工交接单　a13900000000"
     assert evaluate(answer, expected, ticket)["errors"] == ["privacy"]
+
+
+@pytest.mark.parametrize(
+    "first,second,delta",
+    [
+        ("A090", "A104", (-12, 23, 11)),
+        ("A104", "A090", (12, -23, -11)),
+        ("A101", "A103", (1, 0, 1)),
+        ("A103", "A101", (-1, 0, -1)),
+        ("A101", "B201", (0, 0, 0)),
+    ],
+)
+def test_deadline_explanation_uses_receipt_gap_and_terms(client, first, second, delta):
+    result = pair(client, first, second).raise_for_status().json()
+    change = result["deadline_difference"]
+    assert change == dict(received_days=delta[0], term_days=delta[1], deadline_days=delta[2])
+    left, right = [s["return_window"] for s in result["sides"]]
+    assert change["deadline_days"] == left["remaining"] - right["remaining"]
+    assert delta[0] + delta[1] == delta[2]
+
+
+def test_no_deadline_explanation_for_missing_basis_or_other_policy(client):
+    assert "deadline_difference" not in pair(client, "A101", "A103", "product").json()
+    client.post("/api/withdraw/A-WEAR-01-v2").raise_for_status()
+    assert "deadline_difference" not in pair(client).json()
+
+
+@pytest.mark.parametrize("key,value", [("received", "2026-12-19"), ("size", "小号")])
+def test_comparison_also_rechecks_order_facts(client, monkeypatch, key, value):
+    from app import order_policies
+
+    compare = order_policies.differences
+
+    def changed(sides):
+        monkeypatch.setitem(engine.ORDERS["A104"], key, value)
+        return compare(sides)
+
+    monkeypatch.setattr(order_policies, "differences", changed)
+    response = pair(client)
+    assert response.status_code == 409 and "订单" in response.text and "30 天" not in response.text

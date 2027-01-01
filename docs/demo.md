@@ -34,9 +34,11 @@
 
 点击接待信息下的「对照两笔订单的政策」，先选 A090 与 A104 的退货主题，再对照 A101 与 B201 的退货运费。相同主题可能因签收日、购买日、规格或店铺而使用不同条款。选择 A101 与 A103 的规格主题，可以看到衬衫胸围和衣长的差异。
 
-[签收时间与政策版本](screens/order-policies.png) · [窄屏规格对照](screens/order-policies-mobile.png)
+为什么 A090 比 A104 早签收，截止日反而更晚？A090 早签收 12 天，适用的退货期限却长 23 天，所以截止日晚 11 天。交换两笔订单，三项差值会反向显示。未取得两份明确的退货政策时不展示差值，商品状态仍需单独核实。
 
-直接查询 `GET /api/order-policies?left=A090&right=A104&topic=return` 时带上模拟登录返回的 Authorization。两侧分别执行订单授权和条款适用条件检查，返回前复查权限和政策版本。任一侧无权访问时整个请求返回 403，版本变化返回 409。「重新核对」会重新读取当前数据。
+[签收时间与政策版本](screens/order-policies.png) · [窄屏截止日对照](screens/deadline-mobile.png) · [窄屏规格对照](screens/order-policies-mobile.png)
+
+直接查询 `GET /api/order-policies?left=A090&right=A104&topic=return` 时带上模拟登录返回的 Authorization。两侧分别执行订单授权和条款适用条件检查，返回前复查权限、订单和政策版本。任一侧无权访问时整个请求返回 403，订单或政策版本变化返回 409。「重新核对」会重新读取当前数据。
 
 | 结果 | 含义 |
 |---|---|

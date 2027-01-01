@@ -84,14 +84,27 @@ with sync_playwright() as pw:
     )
     expect(page.locator("#pair-result mark")).to_have_text(["30", "7"])
     expect(page.locator("#pair-result mark").first).to_have_css("display", "inline")
-    page.screenshot(path=out / "order-policies.png")
+    gap = page.locator(".deadline-gap")
+    expect(gap.locator("b")).to_have_text(["早 12 天", "长 23 天", "晚 11 天"])
+    for width in (1400, 390, 320):
+        page.set_viewport_size({"width": width, "height": 940})
+        assert page.locator("#policy-dialog").evaluate("el=>el.scrollWidth<=el.clientWidth")
+        if width == 1400:
+            page.screenshot(path=out / "order-policies.png")
+        elif width == 390:
+            page.locator("#policy-dialog").screenshot(path=out / "deadline-mobile.png")
+    page.set_viewport_size({"width": 1400, "height": 940})
     page.select_option("#pair-left", "A104")
     expect(page.locator("#pair-result")).to_contain_text("不同的订单")
     assert not page.locator("#pair-result .pair-grid").count()
+    expect(gap).to_have_count(0)
+    page.select_option("#pair-right", "A090")
+    expect(gap.locator("b")).to_have_text(["晚 12 天", "短 23 天", "早 11 天"])
     page.select_option("#pair-left", "A101")
     page.select_option("#pair-right", "B201")
     page.select_option("#pair-topic", "freight")
     expect(page.locator("#pair-result")).to_contain_text("首重运费")
+    expect(gap).to_have_count(0)
     page.keyboard.press("Escape")
     assert page.input_value("#order") == "A101"
     vector = "BGE-M3" in page.inner_text("#mode")

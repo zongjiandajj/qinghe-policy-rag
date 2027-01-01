@@ -1,5 +1,6 @@
 """Read two orders against one policy snapshot, outside chat and generation."""
 
+from datetime import date
 from difflib import SequenceMatcher
 
 from . import orders
@@ -67,6 +68,20 @@ def differences(sides):
     return "different"
 
 
+def deadline_difference(sides):
+    """Signed calendar-day differences, first order minus second."""
+    first, second = (side["return_window"] for side in sides)
+
+    def gap(key):
+        return (date.fromisoformat(first[key]) - date.fromisoformat(second[key])).days
+
+    return dict(
+        received_days=gap("received"),
+        term_days=first["days"] - second["days"],
+        deadline_days=gap("deadline"),
+    )
+
+
 def compare(u, left, right, topic):
     db.require(topic in TOPICS and left != right, "请选两笔不同的订单及有效主题", 422)
     pair = [dict(orders.resolve(u, key), applied=TODAY) for key in (left, right)]
@@ -85,10 +100,18 @@ def compare(u, left, right, topic):
     current = db.identity(u["id"])
     db.require(all(db.allowed(current, order) for order in pair))
     db.require(docs == select(), "政策已更新，请重新对照", 409)
-    return dict(
+    db.require(
+        pair == [dict(orders.resolve(current, key), applied=TODAY) for key in (left, right)],
+        "订单已更新，请重新对照",
+        409,
+    )
+    result = dict(
         topic=topic,
         title=TOPICS[topic],
         as_of=TODAY,
         comparison=comparison,
         sides=sides,
     )
+    if topic == "return" and comparison != "incomplete":
+        result["deadline_difference"] = deadline_difference(sides)
+    return result

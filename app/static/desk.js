@@ -386,6 +386,21 @@ function pairSide(side) {
     <small>${esc(p.source)}</small>
   </article>`;
 }
+function deadlineDifference(result) {
+  const delta = result.deadline_difference;
+  if (!delta) return "";
+  const [first, second] = result.sides.map(side => esc(side.order.id));
+  const gap = (n, later, earlier, equal) =>
+    n === 0 ? equal : (n > 0 ? later : earlier) + " " + Math.abs(n) + " 天";
+  const dateGap = n => gap(n, "晚", "早", "同一天");
+  return `<section class="deadline-gap">
+    <strong>${first} 与 ${second} 相比</strong>
+    <div><span>签收日</span><b>${dateGap(delta.received_days)}</b></div>
+    <div><span>退货期限</span><b>${gap(delta.term_days, "长", "短", "相同")}</b></div>
+    <div><span>截止日</span><b>${dateGap(delta.deadline_days)}</b></div>
+    <small>签收日加上各自的退货期限得到截止日。能否退货还需核实商品状态。</small>
+  </section>`;
+}
 async function loadPair() {
   const ticket = ++pairRequest;
   const target = $("pair-result");
@@ -400,6 +415,7 @@ async function loadPair() {
     const result = await api("order-policies?" + query);
     if (ticket !== pairRequest || !pairDialog.open) return;
     target.innerHTML = `<p><b>${esc(result.title)}　·　${pairLabels[result.comparison]}</b></p>
+      ${deadlineDifference(result)}
       <div class="pair-grid">${result.sides.map(pairSide).join("")}</div>`;
   } catch (error) {
     if (ticket === pairRequest) target.textContent = error.message;
