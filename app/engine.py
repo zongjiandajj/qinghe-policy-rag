@@ -494,6 +494,26 @@ def ask(u, a, *, login_scope="offline", replaying=False):
                 )
             else:
                 t["verified"] = [p["id"] for p in refs]
+        if oid:
+            # Re-read after policy verification and before writing any continuation,
+            # answer cache or audit. Ignore progress unrelated to this question.
+            live = orders.resolve(current, oid)
+            fields = ["id", "shop", "cat", "item", "size", "bought", "received"]
+            if why == orders.DELIVERY_DISPUTE:
+                fields.append("shipping")
+            db.require(
+                all(live.get(k) == o.get(k) for k in fields),
+                "订单信息已变化，请重新提问",
+                409,
+            )
+            if route == "订单" or why == "模拟订单系统未查到进度":
+                requested = orders.tracking_fields(q)
+                expected = msg if route == "订单" else None
+                db.require(
+                    len(requested) == 1 and (live.get(requested[0]) or None) == expected,
+                    "订单进度已变化，请重新提问",
+                    409,
+                )
         lapse("返回复查", checking)
         r = dict(
             route=route,

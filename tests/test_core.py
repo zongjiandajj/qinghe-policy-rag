@@ -3099,3 +3099,62 @@ def test_defect_scope(client, monkeypatch):
     assert client.get("/api/handoff/" + r["id"]).status_code == 409
     login(client, "one")
     assert client.post("/api/ask", json={"q": "B201 " + q}).status_code == 403
+
+
+@pytest.mark.parametrize("warm", [True, False])
+@pytest.mark.parametrize("key,value", [
+    ("received", "2026-10-01"), ("bought", "2026-09-29"), ("size", "小号"),
+    ("item", "替换商品"), ("shop", "B"), ("cat", "care"),
+])
+def test_single_order_rechecks_facts_after_final_policy_lookup(client, monkeypatch, warm, key, value):
+    question = "未拆封可以退吗"
+    if warm:
+        assert ask(client, question)["refs"]
+    before = len(db.rows(db.audit))
+    snapshot = db.snapshot
+    calls = []
+
+    def changed(*args):
+        docs = snapshot(*args)
+        calls.append(True)
+        if len(calls) == 2:
+            monkeypatch.setitem(engine.ORDERS["A101"], key, value)
+        return docs
+
+    monkeypatch.setattr(db, "snapshot", changed)
+    result = client.post("/api/ask", json={"q": question, "order": "A101"})
+    assert len(calls) == 2 and result.status_code == 409
+    assert "重新提问" in result.text and "云棉" not in result.text
+    assert len(db.rows(db.audit)) == before
+
+
+@pytest.mark.parametrize("oid,question,key,new", [
+    ("A101", "退款进度，发票怎么开", "refund", "最新退款记录"),
+    ("A101", "物流进度", "shipping", None),
+    ("A102", "退款进度", "refund", "已完成"),
+])
+def test_status_race_never_releases_or_defers_stale_answer(client, monkeypatch, oid, question, key, new):
+    progress = engine.orders.progress
+
+    def changed(*args):
+        result = progress(*args)
+        monkeypatch.setitem(engine.ORDERS[oid], key, new)
+        return result
+
+    monkeypatch.setattr(engine.orders, "progress", changed)
+    result = client.post("/api/ask", json={"q": question, "order": oid,
+        "cat":engine.ORDERS[oid]["cat"]})
+    assert result.status_code == 409 and "重新提问" in result.text
+    assert not db.rows(db.audit) and not ask(client, "另一项呢", oid).get("refs")
+
+
+def test_unrelated_shipping_update_keeps_refund_lookup(client, monkeypatch):
+    progress = engine.orders.progress
+
+    def changed(*args):
+        result = progress(*args)
+        monkeypatch.setitem(engine.ORDERS["A101"], "shipping", "刚更新")
+        return result
+
+    monkeypatch.setattr(engine.orders, "progress", changed)
+    assert ask(client, "退款进度")["text"] == engine.ORDERS["A101"]["refund"]
