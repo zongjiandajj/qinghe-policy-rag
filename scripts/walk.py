@@ -273,6 +273,8 @@ with sync_playwright() as pw:
     expect(page.locator("#pair-result")).to_be_empty()
     page.select_option("#order", "A101")
     send("物流进度，显示已签收，但我没收到货，电话13800000000", "投递凭证")
+    expect(page.locator(".bubble.mine").last).to_contain_text("电话※")
+    expect(page.locator("#feed")).not_to_contain_text("13800000000")
     page.locator("[data-handoff]").last.click()
     ticket = page.locator(".ticket")
     expect(ticket.locator("pre")).to_contain_text("签收凭证、投递位置")

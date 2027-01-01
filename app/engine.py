@@ -10,6 +10,7 @@ from . import citations, orders, search
 from . import store as db
 from .coverage import return_window
 from .data import ORDERS, TODAY
+from .privacy import mask_contacts, public_trace
 
 # Match a negated phrase as a whole so “没拆封” never counts as “拆封”.
 NEGATIVE = r"(?:还没(?:有)?|没(?:有)?|未|从未|尚未)"
@@ -276,6 +277,10 @@ def session_context(value):
         isinstance(value.get(k), str) for k in ("q", "order", "shop", "cat")
     ):
         return {}
+    value = dict(value)
+    for field in ("q", "progress_question"):
+        if isinstance(value.get(field), str):
+            value[field] = mask_contacts(value[field])
     if "by_order" in value:
         plan = value["by_order"]
         if (
@@ -310,7 +315,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
     def lapse(name, since):
         t["ms"][name] = round((time.perf_counter() - since) * 1000, 2)
 
-    q = a.q.strip()
+    submitted = mask_contacts(a.q.strip())
+    q = submitted
     db.require(q, "请输入问题", 422)
     db.require(db.allowed(u, dict(shop=a.shop, cat=a.cat)))
     sess = "session:" + db.digest([u, login_scope, a.session])
@@ -509,6 +515,8 @@ def ask(u, a, *, login_scope="offline", replaying=False):
             order=oid,
             id=t["id"],
         )
+        if not replaying and submitted != a.q.strip():
+            r["masked_input"] = submitted
         if multiple:
             for code in choices:
                 orders.resolve(current, code)
@@ -776,7 +784,7 @@ class ReplayAsk(Ask):
 def replay(u, key):
     with db.engine.connect() as c:
         record = db.get(c, db.audit, key)
-    before = (record or {}).get("trace")
+    before = public_trace((record or {}).get("trace"))
     db.require(
         before and record["user"] == u["id"] and db.allowed(u, before["filters"]),
         "原记录不可用",

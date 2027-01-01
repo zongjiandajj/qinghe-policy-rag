@@ -164,6 +164,7 @@ function bubble(html, mine = false) {
     '<div class="bubble ' + (mine ? "mine" : "") + '">' + html + "</div>",
   );
   $("feed").scrollTop = $("feed").scrollHeight;
+  return $("feed").lastElementChild;
 }
 function returnWindow(w) {
   if (!w) return "";
@@ -194,11 +195,17 @@ async function send(q, preserveDraft = false) {
   $("send").disabled = true;
   clearChoices();
   if (!preserveDraft) $("q").value = "";
-  bubble(esc(q), true);
+  const pending = bubble("正在核对问题…", true);
   $("send").textContent = "核对中…";
   try {
     const r = await api("ask", { q, ...scope() });
     if (e !== epoch) return;
+    pending.textContent = r.masked_input ?? q;
+    if (r.masked_input) {
+      const note = document.createElement("small");
+      note.textContent = "※ 已隐藏识别出的联系方式";
+      pending.append(note);
+    }
     last = r.trace;
     const o = me.orders.find((x) => x.id === r.order);
     if (o) {
@@ -250,7 +257,10 @@ async function send(q, preserveDraft = false) {
         (r.trace ? "<small>" + r.trace.ms["总计"] + " ms</small>" : ""),
     );
   } catch (err) {
-    if (e === epoch) bubble(esc(err.message || "请求失败，请稍后重试"));
+    if (e === epoch) {
+      pending.textContent = "本次提问未完成";
+      bubble(esc(err.message || "请求失败，请稍后重试"));
+    }
   } finally {
     if (e === epoch) {
       $("send").disabled = false;

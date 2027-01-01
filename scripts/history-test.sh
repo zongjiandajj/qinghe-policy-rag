@@ -56,6 +56,16 @@ with TestClient(app) as c:
     assert mode["sql"] == "mysql" and mode["cache"] == "Redis"
     c.headers["authorization"] = c.post("/api/login/ops").json()["token"]
 
+    masked = c.post("/api/ask", json={
+        "order":"A101","q":"电话 139-0000-0000，退款进度"
+    }).raise_for_status().json()
+    assert "※" in masked["masked_input"]
+    with db.engine.connect() as conn:
+        saved = db.get(conn, db.audit, masked["id"])["trace"]["question"]
+    assert "139-0000-0000" not in saved and "※" in saved
+    sessions = [db.cache.redis.get(k) for k in db.cache.redis.scan_iter("qh:session:*")]
+    assert sessions and all(b"139-0000-0000" not in value for value in sessions)
+    print("PASS MySQL / Redis: contacts masked before trace and conversation persistence")
     policies = c.get("/api/order-policies?left=A090&right=A104&topic=return").raise_for_status().json()
     assert policies["comparison"] == "different"
     assert [side["return_window"]["remaining"] for side in policies["sides"]] == [8,-3]

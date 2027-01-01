@@ -50,7 +50,9 @@ def benchmark(q, order, docs):
 
 
 def compare(u, request):
-    q = request.q.strip()
+    from .privacy import mask_contacts
+
+    q = mask_contacts(request.q.strip())
     db.require(q, "请输入对照问题", 422)
     db.require(db.allowed(u, ORDERS.get(request.order)))
     q, codes, invalid = orders.references(q)

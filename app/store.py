@@ -10,6 +10,7 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 
 from .data import USERS, seed
+from .privacy import public_trace
 
 Path(".local").mkdir(exist_ok=True)
 url = os.getenv("QH_DB", "sqlite:///.local/demo.db")
@@ -226,7 +227,7 @@ def recent_traces(u, limit=25):
     with engine.connect() as c:
         rows = c.scalars(query)
         return [
-            row["trace"]
+            public_trace(row["trace"])
             for row in rows
             if row["user"] == u["id"] and allowed(u, row["trace"]["filters"])
         ]

@@ -2976,3 +2976,83 @@ def test_only_an_explicit_later_parcel_resolution_clears_the_dispute(client, tai
 ])
 def test_specific_parcel_object_has_priority_over_other_topics(client, q):
     assert ask(client, q)["reason"] == "签收与实收情况待核实"
+
+
+@pytest.mark.parametrize("contact", [
+    "联系电话 13800000000",
+    "电话 +86 139-0000-0000",
+    "电话 １３９　００００　００００",
+    "邮箱 demo+orders@example.invalid",
+    "Ａ１０３＠ｅｘａｍｐｌｅ．ｏｒｇ",
+    "微信号：a103",
+    "微信abc998877",
+    "微信号 wx_client-203",
+])
+def test_contacts_not_saved_in_trace_session_or_replay(client, contact):
+    response = ask(client, f"{contact}，这单退款进度", "A101")
+    assert response["order"] == "A101" and response["route"] == "订单"
+    assert "※" in response["trace"]["question"]
+    with db.engine.connect() as conn:
+        audit = db.get(conn, db.audit, response["id"])
+    replay = client.post("/api/replay/" + response["id"]).raise_for_status().json()
+    assert replay["after"]["order"] == "A101"
+    for data in (response, audit, client.get("/api/log").json(), replay, db.cache.local):
+        serialized = json.dumps(data, ensure_ascii=False)
+        assert contact not in serialized
+        for part in ["13800000000","0000-0000","００００","demo+orders","＠ｅｘ","微信号：a103","abc998877","wx_client-203"]:
+            assert part not in serialized
+
+
+def test_masking_keeps_order_identity_and_pending_choice(client):
+    login(client, "one")
+    assert client.post("/api/ask",json={"q":"电话13800000000，订单B201的退款进度"}).status_code==403
+    answer=ask(client,"A101 退款和物流进度，拆封能退货吗？电话13800000000", "")
+    assert answer["route"]=="追问"
+    first=ask(client,"先看退款","")
+    assert first.get("next_query")=="物流进度"
+    second=ask(client,"另一项呢","")
+    assert "13800000000" not in second.get("next_query","")
+    assert ask(client,"另一项呢","")["order"] == "A101"
+
+
+def test_legacy_contact_redaction_does_not_rewrite_history(client):
+    result = ask(client, "A101的物流进度", "")
+    key = result["id"]
+    with db.engine.begin() as conn:
+        record = db.get(conn, db.audit, key)
+        record["trace"]["question"]="A101的物流进度，电话13800000000"
+        db.update(conn,db.audit,key,record)
+    assert "13800000000" not in client.get("/api/log").text
+    replay=client.post("/api/replay/"+key).raise_for_status()
+    assert "13800000000" not in replay.text
+    with db.engine.connect() as conn:
+        assert db.get(conn,db.audit,key)==record
+
+
+def test_compare_receives_only_masked_text(client, monkeypatch):
+    from app import contrast
+    called = []
+    original = contrast.rank_snapshot
+
+    def check(q, *args):
+        called.append(q)
+        return original(q, *args)
+
+    monkeypatch.setattr(contrast, "rank_snapshot", check)
+    response = client.post("/api/compare", json={
+        "q": "Ａ１０１，备注ＸＹ，wx+1@example.invalid，拆封可以退货吗", "order": "A101"
+    }).raise_for_status()
+    assert called and all(q == "A101，备注ＸＹ，※，拆封可以退货吗" for q in called)
+    assert "example.invalid" not in response.text
+
+
+def test_followup_masks_current_input_without_overwriting_stored_data(client):
+    original = dict(q="电话13800000000，已拆封能退吗", order="A101", shop="A", cat="wear",
+                    progress_question="微信wx_test，退货运费谁承担")
+    context = engine.session_context(original)
+    assert context["q"] == "电话※，已拆封能退吗" and context["progress_question"] == "微信※，退货运费谁承担"
+    assert original["q"].startswith("电话138")
+    result = ask(client, "电话13800000000，拆封能退吗", "")
+    assert result["masked_input"] == "电话※，拆封能退吗"
+    answer = ask(client, "A101", "")
+    assert "masked_input" not in answer and "13800000000" not in str(answer)
