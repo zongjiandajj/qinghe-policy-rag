@@ -121,7 +121,10 @@ with sync_playwright() as pw:
         panel = page.locator(".budget-pair > div").nth(1)
         expect(panel).to_contain_text("命中 1 / 2")
         expect(panel).to_contain_text("尚缺 B-WEAR-04-v1")
+        expect(page.locator(".budget-pair > div").first).to_contain_text("无正分片段")
+        expect(panel).to_contain_text("需取到第 2 条")
         page.select_option("#candidate-limit", "2")
+        expect(panel).to_contain_text("入选第 2 条")
         expect(panel).to_contain_text("命中 2 / 2")
         expect(panel).to_contain_text("已找齐")
         expect(page.locator(".budget-pair > div").first).to_contain_text("命中 0 / 2")
@@ -145,6 +148,7 @@ with sync_playwright() as pw:
     else:
         assert pair[1]["candidates"] and "B-WEAR-08-v1" in pair[1]["parents"][:5]
         assert len(pair[1]["benchmark"]["target"]) == 2
+        assert [t["parent_rank"] for t in pair[1]["target_paths"]] == [2, 1]
         page.fill("#cq", "换一个未标注的问题")
         page.click("#compare")
         expect(page.locator("#candidate-limit")).to_have_count(0)

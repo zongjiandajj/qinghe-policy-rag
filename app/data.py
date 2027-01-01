@@ -36,6 +36,13 @@ order("B202", "B", "care", "标准装", "2026-12-16", None)
 order("A104", "A", "wear", "大号", "2026-12-10", None)
 
 
+# Freeze the policy-relevant fixture fields before any simulated order updates.
+BENCHMARK_ORDERS = {
+    key: {k: v for k, v in order.items() if k not in ("refund", "shipping")}
+    for key, order in ORDERS.items()
+}
+
+
 def seed():
     for shop in SHOPS:
         for cat in CATS:

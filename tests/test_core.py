@@ -3158,3 +3158,42 @@ def test_unrelated_shipping_update_keeps_refund_lookup(client, monkeypatch):
 
     monkeypatch.setattr(engine.orders, "progress", changed)
     assert ask(client, "退款进度")["text"] == engine.ORDERS["A101"]["refund"]
+
+
+def test_reference_paths_use_first_chunk_and_deduplicated_rank():
+    from app.contrast import target_paths
+
+    trace = dict(mode="hybrid", dense=[["p10#1",1],["p1#2",.9],["p1#3",.8]],
+        sparse=[["p2#3",.7]], fusion=[["p1#3",.9], ["p1#2",.8]],
+        rerank=[["p1#2",1],["p1#3",.9]], parents=["p1"])
+    first, second, third = target_paths(trace, ["p1", "p2", "p3"])
+    assert first == dict(id="p1", stages=dict(dense=2,sparse=None,fusion=1,rerank=1),parent_rank=1)
+    assert second["parent_rank"] is None and second["stages"]["sparse"] == 1
+    assert not any(third["stages"].values())
+    assert target_paths(dict(mode="dense", dense=[], parents=[]), ["p"])[0]["stages"] == dict(dense=None,rerank=None)
+
+
+def test_comparison_paths_are_scoped_and_only_for_unchanged_benchmark(client,monkeypatch):
+    body = dict(q="多久交给快递，街道填错了还有救吗", order="B201")
+    def pair():
+        return client.post("/api/compare",json=body).raise_for_status().json()
+
+    left,right=pair()
+    assert all(p["stages"] == {"lexical":None} for p in left["target_paths"])
+    assert [p["parent_rank"] for p in right["target_paths"]] == [2,1]
+    assert all(p["stages"]["lexical"] for p in right["target_paths"])
+    monkeypatch.setitem(engine.ORDERS["B201"], "received", "2026-12-18")
+    assert all("benchmark" not in r and "target_paths" not in r for r in pair())
+
+
+def test_comparison_rechecks_order_after_both_searches(client,monkeypatch):
+    from app import contrast
+    original = contrast.rank_snapshot
+    def changing(*args):
+        trace=original(*args)
+        if trace["mode"]=="expanded":
+            monkeypatch.setitem(engine.ORDERS["A101"], "size", "小号")
+        return trace
+    monkeypatch.setattr(contrast,"rank_snapshot",changing)
+    response=client.post("/api/compare",json=dict(q="这单拆封了还能退吗？",order="A101"))
+    assert response.status_code == 409 and "candidates" not in response.text

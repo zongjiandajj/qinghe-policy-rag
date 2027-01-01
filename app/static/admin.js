@@ -217,8 +217,27 @@ function evidenceBudget(items) {
     <div class="row"><strong>取几条能找齐依据？</strong>
     <label>每侧最多取 <select id="candidate-limit">${[1,2,3,4,5].map(k => opt(k, k + " 条")).join("")}</select></label></div>
     <div class="budget-pair" id="budget-result" aria-live="polite"></div>
-    <small>只在题目、订单和适用政策与合成样本相符时展示。按条款编号核对，切换数量不重跑检索，不改变下方排名和导出。</small>
+    <small>只在题目、订单和适用政策与合成样本相符时展示。各阶段显示该条款最佳片段的名次，入选按去重后的条款排名。切换数量不重跑检索。</small>
   </section>`;
+}
+function evidencePath(path, k) {
+  const names = {lexical:"词法", dense:"稠密", sparse:"稀疏", fusion:"融合", rerank:"重排"};
+  const stages = Object.entries(path.stages);
+  const trail = stages.map(([stage, rank]) =>
+    names[stage] + (rank ? " #" + rank : " 未见")).join(" · ");
+  const rank = path.parent_rank;
+  let note;
+  if (rank) {
+    note = rank <= k ? "入选第 " + rank + " 条" :
+      rank > 5 ? "父条款第 " + rank + " 位，超出前五" : "需取到第 " + rank + " 条";
+  } else if ("lexical" in path.stages) {
+    note = "无正分片段";
+  } else if ("fusion" in path.stages && !path.stages.fusion && (path.stages.dense || path.stages.sparse)) {
+    note = "单路可见，融合未入选";
+  } else {
+    note = path.stages.fusion || path.stages.dense ? "重排列表未见" : "召回列表未见";
+  }
+  return `<div class="target-path"><strong>${esc(path.id)}</strong><span>${esc(note)}</span><small>${esc(trail)}</small></div>`;
 }
 function budgetResult(items, k) {
   return items.map(side => {
@@ -226,7 +245,8 @@ function budgetResult(items, k) {
     const ids = side.candidates.slice(0, k).map(x => x.id);
     const missing = targets.filter(id => !ids.includes(id));
     return `<div><b>${rankMethods[side.mode]} · 命中 ${targets.length - missing.length} / ${targets.length}</b>
-      <p>入选 ${ids.length} 条 · ${missing.length ? "尚缺 " + missing.map(esc).join("、") : "已找齐"}</p></div>`;
+      <p>入选 ${ids.length} 条 · ${missing.length ? "尚缺 " + missing.map(esc).join("、") : "已找齐"}</p>
+      ${side.target_paths.map(path => evidencePath(path, k)).join("")}</div>`;
   }).join("");
 }
 function contrastSummary([left, right]) {
