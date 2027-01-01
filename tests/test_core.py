@@ -2928,3 +2928,51 @@ def test_comparison_also_rechecks_order_facts(client, monkeypatch, key, value):
     monkeypatch.setattr(order_policies, "differences", changed)
     response = pair(client)
     assert response.status_code == 409 and "订单" in response.text and "30 天" not in response.text
+
+
+@pytest.mark.parametrize("q", [
+    "物流显示签收，本人没收到。刚刚已经拿到包裹了，退款进度",
+    "显示已签收，我还没有拿到货，后来在前台找到了快递。退款进度",
+    "已投递却没收到货，包裹已经找到了。退款进度",
+    "快递已签收，退款我还没收到，查一下退款进度",
+    "签收了，退款，到现在还没收到。退款进度",
+    "已签收，退款我一直没有收到。退款进度",
+    "签收了，没收到货款。退款进度",
+    "我不是没收到货，已经签收了，查退款进度",
+    "显示签收，我并非没收到包裹，我想查退款进度",
+    "已签收，没收到货物照片。退款进度",
+    "已签收，发票我还没收到。退款进度",
+    "显示已签收，本来没收到货，刚才收到了商品。退款进度",
+])
+def test_found_parcel_or_missing_payment_allows_refund_lookup(client, q):
+    answer = ask(client, q)
+    assert answer["route"] == "订单" and "审核中" in answer["text"]
+    assert not answer.get("handoff")
+
+
+@pytest.mark.parametrize("tail", [
+    "退款已经收到了",
+    "我还没找到包裹",
+    "如果找到包裹了怎么办",
+    "你们说包裹已经找到了吗？",
+    "取件码收到了",
+    "找到了快递员，快递员还没找到包裹",
+    "朋友说找到了快递单",
+    "我收到的只是签收照片",
+    "后来找到了包裹，但我没收到货",
+])
+def test_only_an_explicit_later_parcel_resolution_clears_the_dispute(client, tail):
+    answer = ask(client, "退款进度，显示已签收，我没收到货。" + tail)
+    assert answer["reason"] == "签收与实收情况待核实"
+
+
+@pytest.mark.parametrize("q", [
+    "已签收，退款我收到了，但我没收到包裹",
+    "退款没收到货也没收到，物流显示签收",
+    "快递显示已经送达，东西一直没有收到",
+    "已签收，包裹我到现在还没拿到",
+    "显示已签收，申请退款，没收到货物",
+    "显示签收，快递没拿到，退款进度",
+])
+def test_specific_parcel_object_has_priority_over_other_topics(client, q):
+    assert ask(client, q)["reason"] == "签收与实收情况待核实"

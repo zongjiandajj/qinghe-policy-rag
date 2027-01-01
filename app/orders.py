@@ -219,21 +219,46 @@ DELIVERED = re.compile(
     r"(?:显示|记录为|提示|标记为)(?:已经?|成功)?(?:签收|送达|投递)"
     r"|已(?:经)?(?:签收|送达|投递)|签收了"
 )
+PARCEL_OBJECT = r"(?:货物?|快递|商品|包裹|东西|件)(?!物|款|号|单|员|照片|图片|通知|短信|凭证|信息)"
+NOT_RECEIVED = r"(?:没(?:有)?|未)(?:收到|拿到|取到)"
 MISSING_PARCEL = re.compile(
     r"(?:本人|我)(?:并)?(?:未|没有|没)签收"
-    r"|(?:没(?:有)?|未)(?:收到|拿到|取到)(?:货物?|快递|商品|包裹|东西|件|(?=$|[，,。!！；;？?\n]|怎么|能否|为什么))"
+    rf"|{NOT_RECEIVED}(?:{PARCEL_OBJECT}|(?=$|[，,。!！；;？?\n]|怎么|能否|为什么))"
+)
+NON_PARCEL = re.compile(
+    r"(?:优惠券|退款|发票|赠品|取件码|短信|款项|钱|货款)[，,]?(?:我|本人)?"
+    r"(?:到现在|一直|至今|现在)?(?:也|都)?还?$"
+)
+FOUND_PARCEL = re.compile(
+    rf"(?:(?:找到|拿到|收到|取到)了?{PARCEL_OBJECT}"
+    rf"|{PARCEL_OBJECT}(?:我)?(?:已|已经|刚刚|刚才)?(?:找到|拿到|收到|取到)了)"
+    r"(?:了)?(?:[。！!，,；;]|$)"
+)
+UNCONFIRMED_RECEIPT = re.compile(
+    r"没|未|不|如果|要是|假如|万一|是否|可能|说|听说|问|等到|希望|据称|声称"
 )
 
 
 def disputed_delivery(q):
-    """Require both a reported delivery scan and a conflicting receipt claim."""
+    """Use the last concrete parcel report, without assuming payment is delivery."""
     q = re.sub(r"[ \t]+", "", q)
-    # In “退款还没收到” the omitted object is money, not the parcel.
-    q = re.sub(
-        r"(?:优惠券|退款|发票|赠品|取件码|短信|款项|钱)(?:还|一直|至今)?(?:未|没(?:有)?)收到",
-        " ", q,
-    )
-    return bool(DELIVERED.search(q) and MISSING_PARCEL.search(q))
+    if not DELIVERED.search(q):
+        return False
+    start = None
+    for claim in MISSING_PARCEL.finditer(q):
+        # An omitted object can refer to a refund, invoice or pickup code.
+        if re.fullmatch(NOT_RECEIVED, claim[0]) and NON_PARCEL.search(q[:claim.start()]):
+            continue
+        if re.search(r"(?:不是|并非|从没说|没说)$", q[:claim.start()]):
+            continue
+        start = claim.end()
+    if start is None:
+        return False
+    for found in FOUND_PARCEL.finditer(q, start):
+        prefix = re.split(r"[，,。!！；;？?\n]", q[:found.start()])[-1]
+        if not UNCONFIRMED_RECEIPT.search(prefix):
+            return False
+    return True
 
 
 WRONG_GOODS = "实收商品与订单待核对"
